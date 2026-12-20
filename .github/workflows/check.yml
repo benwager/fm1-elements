@@ -1,0 +1,40 @@
+name: Firmware and emulator
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FOMA_IMAGE: konsumer/foma-toolchain@sha256:722764b0fa28f2e19b53a001acc5b9c26af026b53c9b59ec89e4c078780bd42b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build both targets and run the suite
+        run: ./fm1 test
+      - name: Check the release tag and package
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("firmware.json"))["version"])')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          cmp "build/elements-$version.fwsc" build/web/firmware.fwsc
+          (cd build && sha256sum "elements-$version.fwsc" > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elements-fm1
+          if-no-files-found: error
+          path: |
+            build/*.fwsc
+            build/SHA256SUMS
+            LICENSE
+            LICENSING.md
+            LICENSES/
+            platform/gen/Terminus-LICENSE.txt

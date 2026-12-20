@@ -1,0 +1,64 @@
+![Elements custom firmware for the M-VAVE FM-1, with four illustrated instrument scenes](docs/banner.jpg)
+
+# Elements for the M-VAVE FM-1
+
+**Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
+
+[Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+
+| THUNDER · drums | EARTH · sub bass | AIR · pads | SPACE · arps |
+|:---:|:---:|:---:|:---:|
+| ![Lightning over the THUNDER scene](docs/THUNDER-home.png) | ![EARTH bass controls](docs/EARTH-home.png) | ![Hot air balloons on AIR](docs/AIR-home.png) | ![SPACE arpeggiator scene](docs/SPACE-home.png) |
+
+Each instrument has its own animated scene. Hit a drum to flash the sky or hold a pad to lift the balloons. Tap **HOME** again to hide the controls. Turn a knob to see its value without leaving the picture.
+
+## Make a loop
+
+1. Turn **PRESETS** to THUNDER. Tap **GLO** to set tempo, key, scale and the length of your next recording. Each layer can loop for 4, 8, 16, 32 or 64 beats.
+2. Press **REC**, count four clicks and play. Press **REC** again to finish. The beat keeps running.
+3. Switch to EARTH and play a bass line. Try **WUB** and **SLIDE**, then record a take. Add AIR for chords or SPACE for an arpeggio. Turn **ALGORITHM** to change the sound of just that instrument.
+4. Tap **SEQ** to edit one bar on the 16 white keys. Hold a step and turn a knob to change it. **OCT− / OCT+** moves between bars. **EDIT** undoes the last change on that layer.
+5. Hold **SEL** to mix layers or hold **FX** and play the white keys to perform effects. Stop playback, release the keys and press **SAVE** to keep the loop.
+
+| Edit steps | Mix layers | Shape arps | Play effects |
+|:---:|:---:|:---:|:---:|
+| ![Step sequencer](docs/Steps.png) | ![Layer mixer](docs/Layers.png) | ![Arpeggiator](docs/Arp.png) | ![Live effect pads](docs/Live-FX.png) |
+
+## Play together
+
+Save both loops first. Start the loop you want to share. On the **other** FM-1, hold **GLO** to join. Both players can record, edit and perform. Each device renders the full mix locally, so you can listen on two sets of headphones or connect one unit to a speaker.
+
+Hold **GLO** again to leave. The visitor's previous loop comes back from memory. In DUO, **SAVE** writes to the host. See the [DUO guide](docs/player-guide.md#play-together) for shared settings and link behaviour.
+
+## Record the mix
+
+Connect a USB data cable and select the FM-1 as a **44.1 kHz stereo input** on a phone or computer. Start recording in your app. USB carries one stereo mix. For a silent input, tap **GLO** three times from HOME and check the USB status. See [phone recording](docs/player-guide.md#usb-recording-on-a-phone) and [Ableton Live](docs/player-guide.md#record-into-ableton).
+
+## Try it or install it
+
+**Back up your work first.** Elements stores one loop. Saving replaces what was there. Other firmware and older development builds can use incompatible storage formats. Reinstalling firmware does not restore overwritten songs.
+
+With Docker running, open a terminal in this repository and run the following.
+
+```sh
+./fm1 dev
+```
+
+Open [localhost:8000](http://localhost:8000) and start the emulator. Try DUO by opening the same page in two windows and holding **GLO** in one. On Windows use `fm1.cmd dev`.
+
+For hardware, use **only the M-VAVE FM-1**. Open **Install** in Chrome or Edge with a USB data cable connected. Close MIDI apps, choose the matching Elements package and keep power connected throughout the update. The **Rescue** tab covers recovery and returning to stock firmware.
+
+Version **1.0.1** is prepared for its first public release. The [hardware checklist](docs/release.md) is still pending. Use the emulator if you need to keep your current setup intact.
+
+## Build and contribute
+
+```sh
+./fm1 build    # build/elements-1.0.1.fwsc and build/web/
+./fm1 test     # rebuild both targets and run the tests
+```
+
+Start with the [code map and test guide](CONTRIBUTING.md). Bug reports with a short sequence of button presses, a recording or a photo of the DSP meter are especially useful.
+
+## License and credits
+
+Elements is free software under [GPL-3.0-only](LICENSE). Built on [Foma](https://github.com/konsumer/foma) and the [Felucca](https://github.com/hugelton/Felucca) platform. See [credits and third-party licenses](LICENSING.md). This independent project is unaffiliated with M-VAVE.

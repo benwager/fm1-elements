@@ -1,0 +1,11 @@
+* text=auto
+*.sh text eol=lf
+fm1 text eol=lf
+*.cmd text eol=crlf
+*.bin binary
+*.boot binary
+*.png binary
+*.jpg binary
+src/plates.h linguist-generated=true
+src/voice_data.h linguist-generated=true
+src/rift_data.h linguist-generated=true

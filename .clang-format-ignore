@@ -1,0 +1,8 @@
+# vendored from Felucca / Dinghy: kept as upstream has it, so changes there merge cleanly
+platform/hal/*
+platform/loader/*
+platform/src/*
+platform/gen/*
+src/plates.h
+src/voice_data.h
+src/rift_data.h
