@@ -69,7 +69,8 @@ static Field field(int i) {
       return (Field){v + P_K + i, 0, 127, 3, moveNames[movesOf(patch())[i]], 0};
     case FX: {
       static const char *const last[] = {"DIRT", "ROOM", "CHORUS", "PHASER", "FLANGE"};
-      const char *const n[] = {"FILTER", gentle[kind] ? "PULSE" : "GATE", "ECHO", last[flairOf(patch())]};
+      const char *second = kind == THUNDER ? "COMP" : gentle[kind] ? "PULSE" : "GATE";
+      const char *const n[] = {"FILTER", second, "ECHO", last[flairOf(patch())]};
       // ROOM is the same send the layers view shows.
       if (i == FX_DIRT && flairOf(patch()) == ROOM)
         return (Field){v + P_MIX + MIX_ROOM, 0, 127, 3, n[i], 0};
@@ -377,7 +378,7 @@ static void controls(void) {
     posterUntil = timeNow + POSTER_MS;
   }
   if (flavour) {
-    // Next to the GATE knob, ALGORITHM picks the gate's rhythm.
+    // ALGORITHM sets compressor release on THUNDER and rhythm elsewhere.
     if (page == FX && !overlay)
       patch()->v[P_PULSE] = clamp(patch()->v[P_PULSE] + flavour, 1, PULSES);
     else

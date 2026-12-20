@@ -510,8 +510,28 @@ static void testSteps(void) {
   assert(!addNote(packNote(0, 0, 0, 1, 1, 1, 0)) && validSong(&song));
 }
 static void testGate(void) {
-  // The gate grows smoothly from nothing on every layer, drums included.
-  for (int k = 0; k < KINDS; k++)
+  // THUNDER blends in compression and recovers faster at short releases.
+  int previous = 0;
+  for (int r = 1; r <= PULSES; r++) {
+    Strip s = {.gate = 256, .target = 256};
+    uint8_t v[P_SIZE] = {[P_PULSE] = r};
+    int buf[CHUNK][2] = {{24000, 1000}};
+    drumComp(&s, buf, CHUNK, v);
+    assert(s.target == 256);
+    v[P_FX + FX_GATE] = 127;
+    drumComp(&s, buf, CHUNK, v);
+    assert(s.target < 256);
+    buf[0][0] = 500;
+    for (int i = 0; i < 100; i++) drumComp(&s, buf, CHUNK, v);
+    assert(s.detector > previous);
+    previous = s.detector;
+    if (r == 1)
+      assert(s.target > 256);
+  }
+  // The remaining layers keep their rhythmic gate or pulse.
+  for (int k = 0; k < KINDS; k++) {
+    if (k == THUNDER)
+      continue;
     for (int rhythm = 2; rhythm < 5; rhythm++) {
       double last = 0, first = 0;
       for (int g = 0; g <= 120; g += 20) {
@@ -542,11 +562,13 @@ static void testGate(void) {
       printf("%-8s gate %s leaves %.0f%%\n", names[k], gateWords[rhythm - 1], 100 * last / first);
       assert(last < first * .7);
     }
-  // ALGORITHM is the rhythm on the FX page and the flavour everywhere else.
+  }
+  // ALGORITHM changes release on THUNDER's FX page and flavour on HOME.
   blank();
   pickKind(THUNDER);
   tap(BTN_FX);
   turn(ENC_ALGORITHM, 2);
+  assert(!strcmp(field(FX_GATE).name, "COMP"));
   assert(patch()->v[P_PULSE] == 6 && !patch()->v[P_FLAV]);
   tap(BTN_FX);
   turn(ENC_ALGORITHM, 2);

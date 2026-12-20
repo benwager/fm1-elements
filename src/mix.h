@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Each layer has its own bus and effects. Everything renders in chunks of 32
-// frames: voices, the layer's filter, dirt and gate, then the shared echo,
+// frames: voices, the layer's filter, dirt and dynamics, then the shared echo,
 // room and performance effects.
-enum { PULSES = 9 };  // gate rhythms, stored from 1
+enum { PULSES = 9 };  // gate rhythms or THUNDER compressor releases, stored from 1
+static const int releaseMs[PULSES] = {20, 30, 50, 80, 120, 160, 220, 300, 500};
 static const uint8_t lfoCycles[] = {1, 2, 4, 8, 12, 16, 24, 32};
 enum { TO_TONE, TO_LEVEL, TO_PAN, TO_ECHO, TO_PITCH, TO_KNOB, LFO_TARGETS = TO_KNOB + 4 };
 typedef struct {
   int cut, dirt, echo, level, pan, duck, room;  // smoothed
+  int detector;
   int low[2], band[2], gate, target, fall, snap, flair, color, stage[2][4], lag[2], used, valid;
 } Strip;
 static Strip strips[BUSES];
@@ -61,16 +63,23 @@ static void prepareBus(int b) {
       glideTo(s->pan, clamp(v[P_MIX + MIX_PAN] - 64 + (to == TO_PAN ? truncShift(mod, 1) : 0), -64, 64) * 16);
   s->room = v[P_MIX + MIX_ROOM];
   s->duck = v[P_MIX + MIX_DUCK];
+  if (kindOf(b) == THUNDER) {
+    s->target = 256;
+    s->snap = 24;
+    s->fall = 3;
+    return;
+  }
+  s->detector = 0;
   // GATE fades in from nothing: first the gaps deepen, then the gate shortens.
-  // Drums restart it on every hit, so it chops the ring and never the strike.
+  // RAIN restarts it on every hit, so it chops the ring and never the strike.
   static const uint8_t cycles[] = {4, 8, 12, 16, 24, 32};
   static const uint16_t patterns[] = {0x9249, 0xcccc, 0xb6db};
   int gate = v[P_FX + FX_GATE], pulse = v[P_PULSE] - 1, window = 57344 - gate * 387;
-  s->snap = drum(kindOf(b)) ? 24 : 3;
+  s->snap = kindOf(b) == RAIN ? 24 : 3;
   // A drum is loudest at its start, so its gate has to close sooner to be heard.
-  if (drum(kindOf(b)))
+  if (kindOf(b) == RAIN)
     window = 5000 + (127 - gate) * (127 - gate) * 13 / 4;
-  unsigned ph = drum(kindOf(b)) ? gateClock[b] : lfoPhase;
+  unsigned ph = kindOf(b) == RAIN ? gateClock[b] : lfoPhase;
   if (!gate) {
     s->target = 256;
     s->fall = 3;
@@ -94,6 +103,31 @@ static void prepareBus(int b) {
     else
       s->target = open ? 256 : floor;
   }
+}
+// Stereo-linked parallel compression. Use the strip's existing gain ramp
+// for a short attack and keep the detector independent of the song clock.
+static void drumComp(Strip *s, const int buf[][2], int n, const uint8_t *v) {
+  int amount = v[P_FX + FX_GATE];
+  if (!amount) {
+    s->detector = 0;
+    return;
+  }
+  // Q16 decay per block at 44.1 kHz. Bound peaks before multiplying.
+  int ms = releaseMs[clamp(v[P_PULSE] - 1, 0, PULSES - 1)];
+  int decay = (1486 * n + ms / 2) / ms;
+  int peak = s->detector - ((s->detector * decay + 65535) >> 16);
+  for (int i = 0; i < n; i++)
+    for (int k = 0; k < 2; k++) {
+      int a = magnitude(buf[i][k]);
+      if (a > peak)
+        peak = a;
+    }
+  s->detector = clamp(peak, 0, 90000);
+  // Wet gain approaches 3x for quiet details and unity at a peak of 8192.
+  int wet = (768 * 4096) / (4096 + s->detector);
+  s->target = 256 + ((wet - 256) * amount >> 7);
+  s->fall = 32;  // Shed makeup gain within a block on the next loud hit.
+  s->snap = 3;
 }
 static DSP_RAM void runStrip(Strip *restrict s, int (*restrict buf)[2], int n) {
   int depth = magnitude(s->cut), high = s->cut > 0, wet = clamp(depth >> 1, 0, 256);
@@ -361,13 +395,15 @@ static void renderChunk(int32_t *out, int32_t *usb, int n) {
   for (int b = 0; b < BUSES; b++) {
     Strip *s = &strips[b];
     if (!busy[b]) {
-      s->low[0] = s->low[1] = s->band[0] = s->band[1] = s->used = 0;
+      s->low[0] = s->low[1] = s->band[0] = s->band[1] = s->used = s->detector = 0;
       level[b] = level[b] * 7 / 8;
       continue;
     }
     unsigned start = stamp();
     if (s->color >= 8 || s->used)
       DSP_CALL(runFlair)(b, s, buses[b], n);
+    if (kindOf(b) == THUNDER)
+      drumComp(s, buses[b], n, patchOf(b, THUNDER)->v);
     DSP_CALL(runStrip)(s, buses[b], n);
     charge(BUSES + b, start);
     int gain = s->level >> 2, peak = 0;

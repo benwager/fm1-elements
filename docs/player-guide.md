@@ -57,7 +57,7 @@ The picture plays along: lightning strikes on drum hits, the ground swells with 
 
 | Button | Tap: four knobs for this layer | Hold |
 | --- | --- | --- |
-| FX | FILTER, GATE or PULSE (how much), ECHO, and one that suits the layer. **ALGORITHM** picks the gate’s rhythm here | 16 effect pads on the white keys, and SWEEP, DRIVE, THROW, REPEATS for the whole mix |
+| FX | FILTER, COMP, GATE or PULSE (amount), ECHO, and one that suits the layer. **ALGORITHM** sets compressor release on THUNDER or rhythm on other layers | 16 effect pads on the white keys, and SWEEP, DRIVE, THROW, REPEATS for the whole mix |
 | ENV | ATTACK, DECAY, SUSTAIN, RELEASE (drums: BODY, CHOKE) | |
 | LFO | SHAPE, RATE, DEPTH, TO | |
 | ARP | MODE, RATE, RANGE, GATE. Works on every layer | latch the keys |
@@ -75,6 +75,8 @@ With the display hidden, a turned knob shows its own name and value for a moment
 The top line shows the beat (red while recording), the layers and the battery. The battery has the stock firmware’s three levels, red at the last one, with a bolt when a computer is powering it. A plain charger is not recognised.
 
 Tap a button again to go back. **SELECT** turns through the pages. Tempo, key and scale are on **GLO**, because every layer shares them. BARS sets the length of the next layer, so a one-bar beat can loop under an eight-bar pad.
+
+On THUNDER, turn **COMP** up to blend in a compressed version of the kit. This brings quieter hits and tails forward. Zero is off. Turn **ALGORITHM** for a short release (20 ms) to recover between fast hits or a longer one (up to 500 ms) to smooth out the whole beat. The default is 80 ms.
 
 The last FX knob is **DIRT** on THUNDER, EARTH, FIRE and SIGNAL, **ROOM** on RAIN, ICE, SPACE and SEA, **CHORUS** on AIR, **PHASER** on SUN and MOON, and **FLANGE** on WIND. GATE chops; on SUN, SEA, ICE and MOON it is **PULSE**, a soft swell in the same rhythms.
 
@@ -133,7 +135,7 @@ Tap **GLO four times** from HOME or turn SELECT to the page between SETUP and DU
 
 - Turn knob 1 left for **AVG** over the last window or right for **PEAK**, the single busiest audio block in that window. All rows refer to the same interval. The top right shows the highest load stage reached in the window.
 - Turn knob 2 right to **HOLD** the displayed readings and left to resume. Playback and the keyboard keep working.
-- **SND** measures voice rendering. **FX** measures that layer’s filter, gate, dirt and modulation effects. **SUM** adds them, with the highest total highlighted in gold. Playing a recorded layer adds to its own row. LIVE and DUO show the independent local and remote keyboard buses.
+- **SND** measures voice rendering. **FX** measures that layer’s filter, compression, gate, dirt and modulation effects. **SUM** adds them, with the highest total highlighted in gold. Playing a recorded layer adds to its own row. LIVE and DUO show the independent local and remote keyboard buses.
 - **FX+OUT** includes shared reverb, echo, performance effects, master processing and output preparation. **OTHER** includes scheduling, bus setup, mix and sends, USB writes and timing overhead.
 
 Values are percentages of the 256-frame audio deadline, about 5.8 ms. At 100% the block uses the whole deadline. The meter includes elapsed time during interruptions. Its own timer reads add some load. The smaller GLO reading also works with detailed timing off. Muting a layer can leave its synthesis running.

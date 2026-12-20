@@ -332,9 +332,11 @@ static void settingsPage(void) {
     // The busiest audio block of the last second, as a share of its deadline.
     int x = label(8, 130, lightMix == 2 ? "ECO2 " : lightMix ? "ECO " : "DSP ", DIM);
     label(number(x, 130, dspPeak, c), 130, "%", c);
+  } else if (page == FX && kind == THUNDER) {
+    int x = label(8, 130, "REL ", DIM);
+    label(number(x, 130, releaseMs[patch()->v[P_PULSE] - 1], GOLD), 130, "MS", GOLD);
   } else if (page == FX)
-    label(label(8, 130, gentle[kind] ? "PULSE" : "GATE", DIM) + 4, 130, gateWords[patch()->v[P_PULSE] - 1],
-          GOLD);
+    label(label(8, 130, field(FX_GATE).name, DIM) + 4, 130, gateWords[patch()->v[P_PULSE] - 1], GOLD);
   else
     label(8, 130, page == PITCHES ? scaleWords[song.g[G_SCALE]] : flavours[kind][patch()->v[P_FLAV]], c);
   for (int i = 0; i < 4; i++) {
@@ -357,6 +359,8 @@ static void settingsPage(void) {
   }
   if (notice)
     label(8, 168, notice, GOLD);
+  else if (page == FX && kind == THUNDER)
+    label(8, 168, "ALGO: RELEASE / HOLD: PADS", DIM);
   else if (page == SETUP)
     label(8, 168, usbStatus(), usb_power() ? GOLD : DIM);
   else {
