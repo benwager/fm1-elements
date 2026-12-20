@@ -4,7 +4,7 @@
 
 **Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
 
-[**Download Elements 1.0.1**](https://github.com/benwager/fm1-elements/releases/download/v1.0.1/elements-1.0.1.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.1**](https://github.com/benwager/fm1-elements/releases/download/v1.0.1/elements-1.0.1.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 | THUNDER · drums | EARTH · sub bass | AIR · pads | SPACE · arps |
 |:---:|:---:|:---:|:---:|
@@ -38,13 +38,15 @@ Connect a USB data cable and select the FM-1 as a **44.1 kHz stereo input** on a
 
 **Back up your work first.** Elements stores one loop. Saving replaces what was there. Other firmware and older development builds can use incompatible storage formats. Reinstalling firmware does not restore overwritten songs.
 
-With Docker running, open a terminal in this repository and run the following.
+Open the [online emulator](https://benwager.github.io/fm1-elements/) and click **Switch on**. Click the keys to play, or open the page in two windows and hold **GLO** in one to try DUO. You can play without installing anything.
+
+To run a local copy, start Docker and open a terminal in this repository.
 
 ```sh
 ./fm1 dev
 ```
 
-Open [localhost:8000](http://localhost:8000) and start the emulator. Try DUO by opening the same page in two windows and holding **GLO** in one. On Windows use `fm1.cmd dev`.
+Open [localhost:8000](http://localhost:8000) and start the emulator. On Windows use `fm1.cmd dev`.
 
 For hardware, use **only the M-VAVE FM-1**. Open **Install** in Chrome or Edge with a USB data cable connected. Close MIDI apps, choose the matching Elements package and keep power connected throughout the update. The **Rescue** tab covers recovery and returning to stock firmware.
 
