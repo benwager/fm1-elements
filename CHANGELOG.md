@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.2
+
+- Elements has its own USB identity, `FM-1_972010002`: the identity now carries the version (major, minor and patch). 1.0.1 reported `FM-1_970`, which another firmware also uses.
+- Releases are built, signed and published on GitHub by The Firmware Hub's shared build workflow, so the Hub can show that the package was built from this source.
+
 ## 1.0.1
 
 First public version of Elements for the M-VAVE FM-1.

@@ -96,9 +96,19 @@ def config():
     raise BuildError('firmware.json: "name" must be 1..16 capitals, digits, spaces or _.+-')
   if c.get("platform", "felucca") != "felucca":
     raise BuildError("Elements requires the Felucca platform")
-  c["product"] = c["identity"] + m[2][-1]
-  if not re.fullmatch(r"FM-1_\d{3}", c["product"]):
-    raise BuildError('firmware.json: "identity" must be FM-1_ and two digits (the third is your minor version)')
+  # FM-1_ and three digits of your own; the version follows as two digits each of major, minor and patch,
+  # as the Firmware Hub suggests (1.0.2 is FM-1_NNN010002). The older form, two digits and the minor's
+  # last digit (FM-1_NNM), still builds.
+  ident = c.get("identity", "")
+  parts = [int(m[1]), int(m[2]), int((m[3] or ".0")[1:])]
+  if re.fullmatch(r"FM-1_\d{3}", ident):
+    if max(parts) > 99:
+      raise BuildError('firmware.json: each part of "version" must be at most 99 to go in the identity')
+    c["product"] = ident + "".join(f"{p:02}" for p in parts)
+  elif re.fullmatch(r"FM-1_\d{2}", ident):
+    c["product"] = ident + m[2][-1]
+  else:
+    raise BuildError('firmware.json: "identity" must be FM-1_ and three digits (the version is added to it)')
   c["file"] = re.sub(r"[^a-z0-9.-]+", "-", c["name"].lower()).strip("-") or "firmware"
   opts = c.get("options", {})
   bad = sorted(set(opts) - set(OPTIONS))

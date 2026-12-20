@@ -14,7 +14,7 @@ async function check() {
   assert.equal(config.version, build.version)
   assert.equal(build.name, hub.displayname)
   assert.equal(productOf(firmware), build.identity)
-  assert.match(build.identity, /^FM-1_9[0-9]{2}$/)
+  assert.match(build.identity, /^FM-1_9[0-9]{2}(?:[0-9]{6})?$/)
   assert(firmware.equals(fs.readFileSync('build/web/firmware.fwsc')))
   assert(hub.devices.includes('m-vave-fm-1'))
   assert(hub.what.length > 0 && hub.what.length <= 300)

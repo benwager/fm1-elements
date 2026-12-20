@@ -6,7 +6,7 @@ Jam wirelessly in DUO on two FM-1s. Stack dirty sub-bass dub wubs, ambient pads 
 
 **Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
 
-[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.1**](https://github.com/benwager/fm1-elements/releases/download/v1.0.1/elements-1.0.1.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.2**](https://github.com/benwager/fm1-elements/releases/download/v1.0.2/elements-1.0.2.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 | THUNDER · drums | EARTH · sub bass | AIR · pads | SPACE · arps |
 |:---:|:---:|:---:|:---:|
@@ -52,12 +52,12 @@ Open [localhost:8000](http://localhost:8000) and start the emulator. On Windows 
 
 For hardware, use **only the M-VAVE FM-1**. Open **Install** in Chrome or Edge with a USB data cable connected. Close MIDI apps, choose the matching Elements package and keep power connected throughout the update. The **Rescue** tab covers recovery and returning to stock firmware.
 
-Version **1.0.1** passed the [FM-1 hardware checks](docs/release.md#hardware-checks-for-101). The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.1) includes the firmware, matching source, checksums and license notices.
+Version **1.0.1** passed the [FM-1 hardware checks](docs/release.md#hardware-checks-for-101); 1.0.2 changes only its USB identity. The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.2) is built and signed on GitHub from this source by The Firmware Hub's shared build, and includes the firmware, checksums and source archives.
 
 ## Build and contribute
 
 ```sh
-./fm1 build    # build/elements-1.0.1.fwsc and build/web/
+./fm1 build    # build/elements-1.0.2.fwsc and build/web/
 ./fm1 test     # rebuild both targets and run the tests
 ```
 

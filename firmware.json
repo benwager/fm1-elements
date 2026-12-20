@@ -1,7 +1,7 @@
 {
   "name": "ELEMENTS",
-  "version": "1.0.1",
-  "identity": "FM-1_97",
+  "version": "1.0.2",
+  "identity": "FM-1_972",
   "options": {
     "usb_audio": false,
     "usb_capture": true,

@@ -1,0 +1,23 @@
+# The Firmware Hub's shared build: it builds the package from this commit on GitHub's runner, signs a build
+# attestation for it and, on a version tag, publishes it as that tag's release. The Hub shows "Built from source
+# on GitHub" only for packages made here. Do not attach or replace the .fwsc by hand afterwards.
+# Run it by hand (Actions → release → Run workflow) to try the build without releasing.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      # The runner has the JieLi toolchain ($JIELI_TOOLCHAIN) and clang; the emulator also needs lld (wasm-ld).
+      build: sudo apt-get install -y --no-install-recommends lld && python3 tools/build.py
+      packages: build/elements-*.fwsc
+      sdk: false

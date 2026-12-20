@@ -1,12 +1,13 @@
 # Releasing Elements
 
-The first release uses tag `v1.0.1`, package `elements-1.0.1.fwsc` and USB identity `FM-1_970`. The number comes from the prefix in [firmware.json](../firmware.json) plus the last digit of the minor version. Check for conflicts in the [Firmware Hub maker guide](https://thefirmwarehub.com/kb/) before publishing. Patch versions share an identity.
+The USB identity is the prefix in [firmware.json](../firmware.json), `FM-1_972`, followed by the version as two digits each of major, minor and patch: 1.0.2 reports `FM-1_972010002`. No other firmware on The Firmware Hub used the prefix when it was chosen; check its [identity table](https://thefirmwarehub.com/kb/) before changing it. 1.0.1 reported `FM-1_970`, which zp12 also uses. Identities longer than `FM-1_9NN` do not get the Hub's resume of an interrupted update: an interrupted install finishes through the USB rescue.
 
 ## Prepare the files
 
-1. Update the version, release notes and package references. Run `./fm1 test` from a clean checkout. The workflow builds and tests pull requests and uploads a build artifact. It does not publish releases.
-2. Verify the tag matches the manifest. Record a SHA-256 checksum of the exact package you test. Keep that same binary for publication.
-3. Use `git archive --format=zip --prefix=elements-1.0.1/ -o build/elements-1.0.1-source.zip v1.0.1` for the corresponding source. Include LICENSE, LICENSING.md, the Apache license and Terminus notice with distribution.
+1. Update the version, release notes and package references. Run `./fm1 test` from a clean checkout. The check workflow builds and tests every push and pull request.
+2. Push a tag `vVERSION`. The release workflow (`.github/workflows/release.yml`) runs The Firmware Hub's shared build, `zvenson/fm1-build@v1`: it builds the package on GitHub, signs a build attestation and publishes the package and `SHA256SUMS` as the tag's release. Never attach or replace the `.fwsc` by hand, or the signature no longer matches. Check it with `gh attestation verify elements-VERSION.fwsc --repo benwager/fm1-elements --signer-workflow zvenson/fm1-build/.github/workflows/build.yml`.
+3. Verify the tag matches the manifest. Test the package the release workflow published, and record its SHA-256 from the release's `SHA256SUMS`.
+4. GitHub attaches the tag's source archives to the release. LICENSE, LICENSING.md, the Apache license and the Terminus notice are in them.
 
 ## Hardware checks for 1.0.1
 
