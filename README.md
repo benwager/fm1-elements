@@ -2,6 +2,8 @@
 
 # Elements for the M-VAVE FM-1
 
+Jam wirelessly in DUO on two FM-1s. Stack dirty sub-bass dub wubs, ambient pads and lush piano chords across 8 recorded layers and 12 instruments, each with its own effects, then punch in effects across the whole track. Record it all over USB.
+
 **Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
 
 [**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.1**](https://github.com/benwager/fm1-elements/releases/download/v1.0.1/elements-1.0.1.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
