@@ -17,7 +17,11 @@ typedef struct {
   Poles left, right;
   int tailL, tailR, lastL, lastR;
   uint8_t extra, retire, lowRate;
-  int keep, dust, trick;  // SIGNAL holds a sample, SUN crackles
+  int keep, dust;
+  union {
+    int trick;           // SIGNAL glitch or AIR noise history
+    unsigned notePhase;  // mono bass onset on the continuous clock
+  };
 } Tone;
 typedef struct {
   uint8_t on, bus, kind, kit, row, choke, originalTone;
@@ -32,7 +36,10 @@ static unsigned seed = 710;
 static DSP_INLINE unsigned dice(void) { return (seed = seed * 1664525u + 1013904223u) >> 16; }
 
 static DSP_INLINE const Patch *patchOf(int bus, int kind) {
-  return bus < LAYERS ? &song.stack[bus] : bus == HAND ? &song.hand[kind] : &friendHand[kind];
+  return bus < LAYERS  ? ((lockMask >> bus & 1) && stepPatch[bus].v[P_KIND] == kind ? &stepPatch[bus]
+                                                                                    : &song.stack[bus])
+         : bus == HAND ? &song.hand[kind]
+                       : &friendHand[kind];
 }
 static DSP_INLINE int envMs(int v) { return 1 + (v * v * v >> 9); }
 // A linear attack, then smooth decay and release. Runs once per chunk.
@@ -189,6 +196,8 @@ static Tone *startTone(int bus, int kind, int midi, int tag, int live, int vel, 
         time = k * k / 5 + (slide ? 100 : 0);
     if (v && v->gate && time) {
       // Overlapping notes slide without a new attack.
+      if (bass(kind))
+        v->notePhase = freePhase;
       v->target = inc;
       v->glide = time;
       v->delta = ((int)inc - (int)v->inc) / time;
@@ -228,6 +237,8 @@ static Tone *startTone(int bus, int kind, int midi, int tag, int live, int vel, 
               .pa = pa,
               .cut = -1,
               .drop = 32767};
+  if (bass(kind))
+    v->notePhase = freePhase;
   v->pan = mono(kind) ? 0 : (int)(dice() & 63) - 32;
   return v;
 }
@@ -272,7 +283,12 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
   }
   // Wubs, growls, sweeps and tremolos beat this many times a bar; a step can change it.
   static const uint8_t paced[4] = {2, 4, 3, 1};
-  unsigned beat = lfoPhase * (rateCycles[clamp(m[M_RATE], 0, RATES - 1)] * paced[stepPace[v->bus] & 3] / 2);
+  // Mono bass has no chord selector. Its seven bits hold phase and punch.
+  int bassControl = bass(kind) ? p->v[P_CHORD] : 0;
+  int phase = bassControl & 3, punch = bassControl >> 2;
+  unsigned clock = phase == 2 ? freePhase - v->notePhase : phase == 3 ? freePhase : lfoPhase;
+  unsigned beat = clock * (rateCycles[clamp(m[M_RATE], 0, RATES - 1)] * paced[stepPace[v->bus] & 3] / 2);
+  unsigned wobble = phase == 1 || phase == 2 ? beat + 0x80000000u : beat;
   // ECO 1 trims quiet tails. ECO 2 also shortens louder releases.
   if (lightMix && !v->gate) {
     if (lightMix == 2 && shape[3] > 32)
@@ -292,7 +308,7 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
       // DEPTH trades the moving upper register for the sine underneath it.
       sub = 40 + m[M_DEPTH] * 5 / 8;
       cut += (48 - m[M_DEPTH]) / 3;
-      int wub = (32767 - osc(beat + 0x40000000u)) >> 9;  // open between beats
+      int wub = (32767 - osc(wobble + 0x40000000u)) >> 9;  // open between beats
       cut -= (127 - wub) * m[M_WUB] >> 8;
       scan += (wub - 64) * m[M_WUB] >> 6;
       heat = clamp(heat + m[M_GRIT], 0, 127);
@@ -302,7 +318,7 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
     }
     case FIRE: {
       // A faster, triplet wub. SPREAD opens only the part above the sub.
-      int wub = (32767 - osc(beat + 0x40000000u)) >> 9;
+      int wub = (32767 - osc(wobble + 0x40000000u)) >> 9;
       sub = 84;
       stereo = 1;
       width = m[M_SPREAD];
@@ -373,14 +389,16 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
       if (v->drop < 0 || !m[M_BEND])
         v->drop = 0;
       chirp = -m[M_BEND] / 4;
+      if (v->flav == 9)
+        bend = (osc(v->age * 300000u) >> 6) * clamp(12000 - v->age, 0, 12000) >> 10;
       stereo = 1;
       width = 56;
       fine += 8;
       sub = 26;
       heat = clamp(heat + 18, 0, 127);
-      bend = (osc(v->age * (540000u + (unsigned)gust * 600u)) >> 8) *
-                 clamp((v->age - 8000) >> 6, 0, 150 + m[M_GUST] / 2) >>
-             7;
+      bend += (osc(v->age * (540000u + (unsigned)gust * 600u)) >> 8) *
+                  clamp((v->age - 8000) >> 6, 0, 150 + m[M_GUST] / 2) >>
+              7;
       break;
     }
     case ICE:
@@ -444,11 +462,11 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
   bend += (song.g[G_TUNE] - 50) * 19 / 2;  // TUNE, in cents
   // The moves any flavour may borrow.
   if (m[M_SWEEP]) {
-    int w = (32767 - osc(beat + 0x40000000u)) >> 9;
+    int w = (32767 - osc(wobble + 0x40000000u)) >> 9;
     cut -= (127 - w) * m[M_SWEEP] >> 8;
   }
   if (m[M_GROWL]) {
-    int g = osc(beat);
+    int g = osc(beat + (phase == 1 || phase == 2 ? 0x40000000u : 0));
     scan += g * m[M_GROWL] >> 11;
     cut += (g >> 10) * m[M_GROWL] >> 8;
     reso = clamp(reso + m[M_GROWL] / 4, 0, 112);
@@ -476,6 +494,15 @@ static DSP_RAM void renderTone(Tone *restrict v, int (*restrict out)[2], int n) 
     upper = m[M_SHIMMER];
   if (kind != AIR && kind != MOON && m[M_DRIFT])
     bend += (osc(lfoPhase / 2 + v->tag * 400000000u) >> 8) * m[M_DRIFT] >> 9;
+  if (punch) {
+    // Drive the filtered pair before the clean sine is added. Reuse
+    // the upper oscillator for a short attack audible on small speakers.
+    heat = clamp(heat + punch * 2, 0, 127);
+    sub = clamp(sub + punch, 0, 127);
+    high = 6;
+    upper = punch * clamp(2048 - v->age, 0, 2048) >> 9;
+    cut += upper >> 2;
+  }
   // Narrow the oscillator difference as ECO fades the side channel.
   int widthGain = v->live ? liveGain : stereoGain;
   int spread = stereo ? width * widthGain >> 8 : 0;

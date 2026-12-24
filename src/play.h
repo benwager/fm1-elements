@@ -57,23 +57,26 @@ static int notesIn(int layer) {
 }
 static int addTo(Song *s, unsigned e) {
   for (unsigned i = 0; i < s->count; i++)
-    if (!velOf(s->note[i])) {
+    if (!occupied(s->note[i])) {
+      indexEvent(i, e);
       s->note[i] = e;
       return 1;
     }
   if (s->count == NOTES)
     return 0;
+  indexEvent(s->count, e);
   s->note[s->count] = e;
   s->count++;
   return 1;
 }
 static void putNote(unsigned i, unsigned e) {
-  if (!velOf(e)) {
+  if (!occupied(e)) {
     if (i < song.count)
       song.note[i] = 0;
     return;
   }
   for (unsigned k = song.count; k < i; k++) song.note[k] = 0;
+  indexEvent(i, e);
   song.note[i] = e;
   if (i >= song.count)
     song.count = i + 1;
@@ -81,7 +84,7 @@ static void putNote(unsigned i, unsigned e) {
 static int addNote(unsigned e) {
   // Two players never write to the same place: one has the even entries.
   for (unsigned i = !host; linked && i < NOTES; i += 2)
-    if (i >= song.count || !velOf(song.note[i])) {
+    if (i >= song.count || !occupied(song.note[i])) {
       putNote(i, e);
       return 1;
     }
@@ -94,7 +97,7 @@ static void wipeNotes(Song *s, int layer) {
   for (unsigned i = 0; i < s->count; i++)
     if (layerOf(s->note[i]) == layer)
       s->note[i] = 0;
-  while (s->count && !velOf(s->note[s->count - 1])) s->count--;
+  while (s->count && !occupied(s->note[s->count - 1])) s->count--;
 }
 // Every layer remembers its own last change. EDIT swaps it with the present,
 // so pressing it again is redo, and no other layer is touched.
@@ -108,7 +111,7 @@ static void snapshot(int layer, int what, int isNew) {
     undo.stack[layer].v[P_USED] = 0;
   else
     for (unsigned i = 0; i < song.count; i++)
-      if (velOf(song.note[i]) && layerOf(song.note[i]) == layer) {
+      if (occupied(song.note[i]) && layerOf(song.note[i]) == layer) {
         if (!addTo(&undo, song.note[i])) {
           wipeNotes(&undo, layer);
           undoable &= ~(1u << layer);
@@ -134,22 +137,23 @@ static void swapLayer(int i) {
   int now = song.stack[i].v[P_USED], was = undo.stack[i].v[P_USED];
   unsigned a = 0, b = 0;
   for (;; a++, b++) {  // swap notes in pairs, then move what is left over
-    while (a < song.count && !(velOf(song.note[a]) && layerOf(song.note[a]) == i)) a++;
-    while (b < undo.count && !(velOf(undo.note[b]) && layerOf(undo.note[b]) == i)) b++;
+    while (a < song.count && !(occupied(song.note[a]) && layerOf(song.note[a]) == i)) a++;
+    while (b < undo.count && !(occupied(undo.note[b]) && layerOf(undo.note[b]) == i)) b++;
     if (a >= song.count || b >= undo.count)
       break;
     uint32_t e = song.note[a];
+    indexEvent(a, undo.note[b]);
     song.note[a] = undo.note[b];
     undo.note[b] = e;
   }
   unsigned ends = undo.count;
   for (unsigned k = a; k < song.count; k++)
-    if (velOf(song.note[k]) && layerOf(song.note[k]) == i) {
+    if (occupied(song.note[k]) && layerOf(song.note[k]) == i) {
       addTo(&undo, song.note[k]);
       song.note[k] = 0;
     }
   for (unsigned k = b; k < ends; k++)
-    if (velOf(undo.note[k]) && layerOf(undo.note[k]) == i) {
+    if (occupied(undo.note[k]) && layerOf(undo.note[k]) == i) {
       addNote(undo.note[k]);
       undo.note[k] = 0;
     }
@@ -384,7 +388,7 @@ static void pickLayer(int i) {
 }
 static void turnFlavour(int d) {
   Patch *p = patch();
-  int next = clamp(p->v[P_FLAV] + d, 0, 7);
+  int next = clamp(p->v[P_FLAV] + d, 0, lastFlavour(kind));
   if (next == p->v[P_FLAV])
     return;
   // A knob that now does something else starts where that move starts.
@@ -509,6 +513,17 @@ static void tapStep(int step) {
     for (unsigned i = 0; i < song.count; i++)
       if (stepMatch(song.note[i], step))
         song.note[i] = 0;
+    // Keep a shared lock while another drum row still plays here.
+    for (unsigned i = 0; i < song.count; i++) {
+      unsigned e = song.note[i];
+      if (velOf(e) && layerOf(e) == slot && atOf(e) == step)
+        return;
+    }
+    for (unsigned i = 0; i < song.count; i++) {
+      unsigned e = song.note[i];
+      if (automation(e) && (e & LOCK) && layerOf(e) == slot && atOf(e) == step)
+        song.note[i] = 0;
+    }
     return;
   }
   int note = drum(kind) ? editRow : lastNote;
@@ -556,10 +571,13 @@ static void editNotes(int dial, int d) {
     preview(heard);
 }
 
-static const uint8_t topG[G_SIZE] = {120, 16, 4, 2, 3, 122, 127, 2, 11, 6, KINDS - 1, 1, 99};
-static int validByte(int i, int v) {
+static const uint8_t topG[G_SIZE] = {120, 16, 4, 2, 3, 122, 127, 2, 11, 6, KINDS - 1, 2, 99, 16};
+static int validByte(int kindId, int i, int v) {
+  if (i == P_FLAV)
+    return v <= lastFlavour(kindId);
+  if (i == P_CHORD && bass(kindId))
+    return v <= 127;
   static const uint8_t top[P_SIZE] = {[P_KIND] = KINDS - 1,
-                                      [P_FLAV] = 7,
                                       [P_LFO] = 3,
                                       [P_LFO + 1] = 7,
                                       [P_LFO + 3] = LFO_TARGETS - 1,
@@ -587,13 +605,15 @@ static int validSong(const Song *s) {
     if (i < KINDS && v[P_KIND] != i)
       return 0;
     for (int k = 0; k < P_SIZE; k++)
-      if (!validByte(k, v[k]))
+      if (!validByte(v[P_KIND], k, v[k]))
         return 0;
   }
   for (unsigned i = 0; i < s->count; i++) {
     unsigned e = s->note[i];
-    if (!velOf(e))
+    if (!occupied(e))
       continue;
+    if (automation(e) && (e & LOCK) && !lockField(lenOf(e) - 1))
+      return 0;
     const uint8_t *v = s->stack[layerOf(e)].v;
     if (!v[P_USED] || atOf(e) >= steps(v[P_BARS]))
       return 0;
@@ -630,6 +650,8 @@ static int saveSong(void) {
   return result;
 }
 static void openSong(void) {
+  for (int i = 0; i < NOTES / 32; i++) eventSteps[i] = 0;
+  for (unsigned i = 0; i < song.count; i++) indexEvent(i, song.note[i]);
   slot = -1;
   kind = handKind = song.g[G_KIND];
   for (int i = 0; i < LAYERS; i++)

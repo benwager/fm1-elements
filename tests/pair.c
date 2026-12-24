@@ -33,6 +33,7 @@ void air(int state, int role, int found) {
 }
 int airState(void) { return bleState; }
 int airRole(void) { return bleRole; }
+void tapHeld(int b) { tapNow(b); }
 void tapB(int b) { tap(b); }
 void downB(int b) { down2(b); }
 void upB(void) { up2(); }

@@ -8,10 +8,10 @@ case "$(uname -s)" in
   Darwin) strip="-Wl,-dead_strip" ;;
   *) strip="-Wl,--gc-sections" ;;
 esac
-for name in layers freeze meter quality thunder usb_capture load; do
+for name in layers freeze meter quality thunder usb_capture clock load; do
   echo "Testing $name"
   set -- "tests/$name.c"
-  if [ "$name" != usb_capture ]; then set -- "$@" tests/dsp.c; fi
+  if [ "$name" != usb_capture ] && [ "$name" != clock ]; then set -- "$@" tests/dsp.c; fi
   cc -O2 -Iplatform -ffunction-sections -fdata-sections "$strip" -fsanitize=undefined \
     -fsanitize-undefined-trap-on-error "$@" -o "$out/$name"
   if [ "$name" = load ]; then

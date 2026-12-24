@@ -60,7 +60,7 @@ static void strike(int bus, int note, int vel, int live, int slide) {
                  2 + (int)(dice() % 44));
     int rolls = kind == RAIN || (note & 7) == HAT ? 0 : busK[bus][3] * 5 / 127;
     for (int i = 1; i <= rolls; i++) delayHit(bus, note, gain * (6 - i) / 9, i * 12);
-    if (gestures & ROLL)
+    if ((gestures | loopPads) & ROLL)
       for (int i = 1; i < 4; i++) delayHit(bus, note, gain * 7 / 8, i * 6);
     return;
   }
@@ -198,9 +198,50 @@ static void arpStep(int bus) {
     flash(bus, x->note);
   }
 }
+// Read automation before notes, even when a lock was added after the note.
+// Pad timing follows transport so reverse and loop cannot trap themselves.
+static void readAutomation(int step) {
+  unsigned pads = 0, previous = lockMask;
+  lockMask = 0;
+  unsigned bit = 1u << (step & 15);
+  for (unsigned first = 0; first < song.count; first += 32) {
+    if (!(eventSteps[first >> 5] & bit))
+      continue;
+    for (unsigned i = first; i < first + 32 && i < song.count; i++) {
+      unsigned e = song.note[i];
+      if (!automation(e))
+        continue;
+      int b = layerOf(e);
+      const Patch *p = &song.stack[b];
+      if (!p->v[P_USED] || atOf(e) != (step & (steps(p->v[P_BARS]) - 1)))
+        continue;
+      if (!(e & LOCK)) {
+        if (soloMask ? (soloMask >> b & 1) : !p->v[P_MUTE])
+          pads |= noteOf(e) | (lenOf(e) - 1) << 7;
+        continue;
+      }
+      int field = lenOf(e) - 1, value = noteOf(e);
+      if (!lockField(field) || (field == P_ARP && value >= ARP_MODES) ||
+          (field == P_ARP + 1 && value >= RATES))
+        continue;
+      if (!(lockMask >> b & 1))
+        stepPatch[b] = *p;
+      lockMask |= 1u << b;
+      stepPatch[b].v[field] = value;
+    }
+  }
+  loopPads = pads;
+  // Strike-time controls (roll, glide) must also see the first chunk.
+  for (int b = 0; b < LAYERS; b++)
+    if ((previous | lockMask) >> b & 1)
+      for (int i = 0; i < 4; i++) busK[b][i] = patchOf(b, kindOf(b))->v[P_K + i];
+}
 static void playNotes(void) {
   int at[LAYERS], f = songSub % STEP, s = songSub / STEP;
-  int window = gestures & LOOP_HALF ? 2 : gestures & LOOP_BEAT ? 4 : 0;
+  if (!f)
+    readAutomation(s);
+  unsigned pads = gestures | loopPads;
+  int window = pads & LOOP_HALF ? 2 : pads & LOOP_BEAT ? 4 : 0;
   static int base, lastWindow;
   if (window && window != lastWindow)
     base = s & ~(window - 1);
@@ -214,7 +255,7 @@ static void playNotes(void) {
   for (int b = 0; b < LAYERS; b++) {
     int len = steps(song.stack[b].v[P_BARS]);
     at[b] = s & (len - 1);
-    if (gestures & REVERSE)
+    if (pads & REVERSE)
       at[b] = len - 1 - at[b];
   }
   for (unsigned i = 0; i < song.count; i++) {
@@ -223,19 +264,37 @@ static void playNotes(void) {
     if (!velOf(e) || when != at[b] || f != (when & 1 ? song.g[G_SWING] : 0) || !song.stack[b].v[P_USED])
       continue;
     int note = noteOf(e), kind = song.stack[b].v[P_KIND];
-    if ((gestures & LIFT) && !drum(kind))
+    if ((pads & LIFT) && !drum(kind))
       note = note >= CHROMA ? clamp(note + 12, CHROMA, 127) : clamp(note + 7, 0, CHROMA - 1);
     // A layer that beats in time takes its step's speed in place of hits.
     int paces = pulses(&song.stack[b]) >= 0;
     if (paces)
       stepPace[b] = repOf(e) - 1;
     hold(b, note, velOf(e), 0, lenOf(e) * STEP / 2 - 1, slideOf(e));
+    // The hits share the step, or a shorter note's own length: one that came
+    // after the release would have nothing left to end it.
+    int room = !drum(kind) && lenOf(e) < 2 ? STEP / 2 : STEP;
     if (!paces)
-      for (int r = 1; r < repOf(e); r++) delayHit(b, note, velOf(e), r * STEP / repOf(e));
+      for (int r = 1; r < repOf(e); r++) delayHit(b, note, velOf(e), r * room / repOf(e));
   }
 }
 static volatile int bell;
 static int freeSub;
+// SYNC on SEND: 24 ticks a beat out over USB, always, and start and stop with
+// the loop. Joining halfway through waits for the next bar, so both agree on it.
+static void sendClock(void) {
+  static int at, started;
+  int on = song.g[G_SYNC] == 2 && (!linked || host), go = on && running && songSub >= 0;
+  at = running ? songSub : at + 1;
+  if (started && !go)
+    midi_send(0xfc, started = 0, 0);
+  if (go && (!songSub || (!started && !(songSub % BAR)))) {
+    midi_send(0xfa, 0, 0);
+    started = 1;
+  }
+  if (on && !(at & 3))
+    midi_send(0xf8, 0, 0);
+}
 static void advance(void) {
   if (running) {
     songSub = songSub + 1;
@@ -246,6 +305,7 @@ static void advance(void) {
     if (songSub >= 0)
       playNotes();
   }
+  sendClock();
   freeSub++;
   for (int i = 0; i < LATER; i++)
     if (later[i].on && --later[i].in <= 0) {
@@ -254,11 +314,19 @@ static void advance(void) {
       if (drum(kind))
         strikeDrum(b, later[i].note, later[i].vel < 4 ? 96 + later[i].vel * 53 : later[i].vel, 0);
       else {
+        // Only a note still held repeats, or nothing would end the repeat. On
+        // a bass, a lead or chords that is the newest, and the arpeggiator
+        // strikes its own.
         Player *q = &players[b];
-        // A late repeat must not displace a newer chord or a live key.
-        if (!oneChord(b, kind) ||
-            (!q->arping && q->n && !q->h[q->n - 1].live && q->h[q->n - 1].note == later[i].note))
-          strike(b, later[i].note, later[i].vel, 0, 0);
+        int one = mono(kind) || oneChord(b, kind);
+        for (int k = q->arping ? 0 : q->n; k--;) {
+          if (!q->h[k].live && q->h[k].note == later[i].note) {
+            strike(b, later[i].note, later[i].vel, 0, 0);
+            break;
+          }
+          if (one)
+            break;
+        }
       }
     }
   for (int i = 0; i < TONES; i++)
@@ -310,6 +378,7 @@ static void advance(void) {
   }
 }
 static void stopNotes(void) {
+  loopPads = lockMask = 0;
   for (int b = 0; b < BUSES; b++)
     for (int i = players[b].n - 1; i >= 0; i--)
       if (!players[b].h[i].live)
@@ -321,7 +390,7 @@ static void stopNotes(void) {
 }
 static unsigned clockPart;
 enum { CLOCK_UNIT = 60 * SAMPLE_RATE };
-// MIDI clock from the computer: 24 ticks a beat lead, and four steps of the
+// MIDI clock coming in: 24 ticks a beat lead, and four steps of the
 // loop's own clock fall on each. Start and stop come with it.
 static volatile int synced, clockCue;
 static int owed;

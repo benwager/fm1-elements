@@ -18,6 +18,8 @@
 enum { THUNDER, EARTH, AIR, SPACE, RAIN, FIRE, SUN, SEA, WIND, ICE, MOON, SIGNAL, KINDS, CAST = 12 };
 static const uint8_t order[KINDS] = {THUNDER, RAIN, EARTH, FIRE,  SUN,  AIR,
                                      SEA,     WIND, ICE,   SPACE, MOON, SIGNAL};
+static DSP_INLINE int bass(int k) { return k == EARTH || k == FIRE; }
+static int lastFlavour(int k) { return k == FIRE ? 10 : k == WIND || k == SIGNAL || k == ICE ? 9 : 7; }
 static int drum(int kind) { return kind == THUNDER || kind == RAIN; }
 static int mono(int kind) { return kind == EARTH || kind == FIRE || kind == WIND; }
 // Live keys have a bus of their own, and so does a friend's hand in a duo.
@@ -58,6 +60,7 @@ enum {
   G_KIND,
   G_SYNC,
   G_TUNE,
+  G_MIDI,  // the channel notes come in on, 0 for all of them
   G_SIZE = 16
 };
 enum { KICK, SNARE, HAT, CLAP, OPEN_HAT, RIM, TOM, SHAKER, ROWS };
@@ -92,6 +95,30 @@ static int repOf(unsigned e) { return 1 + (e >> 27 & 3); }
 static int velOf(unsigned e) { return e >> 29 & 3; }
 static int slideOf(unsigned e) { return e >> 31; }
 
+// Velocity zero with bit 31 set is automation. Bits 0..6 and 18..26
+// hold a pad mask, or a knob value and field index when bit 27 is set.
+// Plain zero remains a free slot. Keep all 128 playable pitches.
+enum { LOCK = 1 << 27 };
+static int occupied(unsigned e) { return e >> 29; }
+static int automation(unsigned e) { return (e >> 29) == 4; }
+static int lockField(int i) {
+  return (i >= P_K && i < P_ENV) || i == P_MIX + MIX_ROOM || i == P_ARP || i == P_ARP + 1;
+}
+static unsigned eventAt(int b, int step, int field, unsigned value) {
+  return packNote(b, step, value & 127, 1 + (field ? field : (int)(value >> 7)), 0, field ? 2 : 1, 1);
+}
+// Each 32-slot block lists the sixteenths that may contain automation.
+// A stale bit after deletion only costs a scan. Rebuild on song load.
+static uint16_t eventSteps[NOTES / 32];
+static void indexEvent(unsigned i, unsigned e) {
+  if (automation(e))
+    eventSteps[i >> 5] |= 1u << (atOf(e) & 15);
+}
+static volatile unsigned loopPads;
+static volatile int soloMask;
+static unsigned freePhase;
+static Patch stepPatch[LAYERS];
+static unsigned lockMask;
 static DSP_INLINE int clamp(int x, int a, int b) { return x < a ? a : x > b ? b : x; }
 // PI32 emits an integer divide even for signed x/2. Keep C's rounding
 // towards zero instead of introducing a DC bias on negative half-cycles.
@@ -143,7 +170,8 @@ enum { E_ON = 1, E_OFF, E_KILL, E_PLAY, E_COUNT, E_STOP, E_SEEK };
 enum { MINE = 1, THEIRS = 2, LOOPING = 256 * STEP };  // whose key, and the longest loop
 static volatile uint32_t mail[64];
 static volatile unsigned mailIn, mailOut;
-static void post(int what, int bus, int note, int vel) {
+// Called from everywhere and never in a hurry: one copy keeps the flash free.
+static __attribute__((noinline)) void post(int what, int bus, int note, int vel) {
   if (mailIn - mailOut >= 64)
     return;
   mail[mailIn & 63] = (unsigned)what | (unsigned)bus << 8 | (unsigned)note << 16 | (unsigned)vel << 24;

@@ -25,6 +25,7 @@ static int ck_n;
 static uint32_t ck_next_q8;                      /* its own tempo: frames to the next tick, Q8 */
 static uint32_t ck_t, ck_frames, ck_last, ck_q4; /* followed: the last block's time; a tick's length (frames, Q4) */
 static uint8_t ck_on;                            /* followed ticks are coming */
+static uint8_t ck_src;                           /* and from here: the others wait until they stop for 1 s */
 
 static int clock_in(uint32_t st, uint32_t src, uint32_t t) {
   if (ck_w - ck_r < CK_Q) {
@@ -83,9 +84,10 @@ static void clock_block(uint32_t n, uint32_t t) {
       }
       uint32_t at = dt <= 0 ? 0 : (uint32_t)(((uint64_t)(uint32_t)dt * CLOCK_MUL) >> 32);
       r++;
-      if (!(src & from)) {
-        continue;
+      if (!(src & from) || (ck_on && src != ck_src)) {
+        continue; /* (two clocks at once would double the tempo) */
       }
+      ck_src = (uint8_t)src;
       at = at >= n ? n - 1 : at;
       if (st == 0xF8) {
         ck_tick(at);

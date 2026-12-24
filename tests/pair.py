@@ -127,6 +127,42 @@ def both(**kw):
 THUNDER, EARTH, AIR, SPACE, RAIN, FIRE, SUN, SEA, WIND, ICE, MOON, SIGNAL = range(12)
 
 
+def test_automation():
+  a, b, air = both()
+  a.resetHand(FIRE, 0)
+  a.turnE(ALGO, 9)
+  a.tapB(SEL)
+  a.turnE(K1, 2)
+  a.turnE(ALGO, 31)
+  a.tapB(SEQ)
+  a.keysTo(1)
+  a.turnE(ALGO, 1)
+  a.turnE(K2, 4)
+  a.keysTo(0)
+  a.tapB(PLAY)
+  assert a.count == 2
+  air.hold_glo(b)
+  air.run(3000)
+  assert a.linked and b.linked and b.count == 2
+  air.same("bass controls and lock on join")
+  a.downB(FX)
+  a.tapHeld(REC)
+  a.keysTo(1 << 16 | 1 << 26)
+  air.run(250)
+  a.keysTo(0)
+  a.upB()
+  air.run(1600)
+  assert a.count > 2 and a.print_() == b.print_()
+  air.same("recorded pads")
+  a.downB(FX)
+  a.tapHeld(EDIT)
+  a.upB()
+  air.run(1600)
+  assert a.print_() == b.print_() and a.notes(a.slot) == 1
+  air.same("pad clear preserves lock")
+  print("bass, locks and recorded pads passed")
+
+
 def test_join():
   a, b, air = both()
   loop(a, THUNDER, (0, 2, 1, 2))

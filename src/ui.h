@@ -38,7 +38,7 @@ static const char *const timeWords[] = {"1/16", "1/8T", "1/8", "1/8D"};
 static const char *const clickWords[] = {"OFF", "REC", "ON"};
 static const char *const onWords[] = {"OFF", "ON"};
 static const char *const octaveWords[] = {"-2", "-1", "0", "+1", "+2"};
-static const char *const syncWords[] = {"AUTO", "OFF"};
+static const char *const syncWords[] = {"AUTO", "OFF", "SEND"};
 static const char *const paceWords[] = {"SAME", "x2", "TRIP", "HALF"};
 static const char *const drumWords[2][8] = {
     {"KICK", "SNARE", "HAT", "CLAP", "OPEN", "RIM", "TOM", "SHAKER"},
@@ -54,9 +54,11 @@ static const char *targetWord(int i) {
   static const char *const words[] = {"TONE", "LEVEL", "PAN", "ECHO", "PITCH"};
   return i < TO_KNOB ? words[i] : moveNames[movesOf(patch())[i - TO_KNOB]];
 }
-static Field field(int i) {
+static uint8_t phaseDial;
+static const char *const phases[] = {"OFF", "ON", "RESET", "FREE"};
+static Field fieldOn(int bank, int i) {
   uint8_t *v = patch()->v, *g = song.g;
-  switch (page) {
+  switch (bank) {
     case HOME:
       // SPACE is the arpeggio, so its first knobs are the ARP page's own.
       if (kind == SPACE && i < 2)
@@ -95,6 +97,10 @@ static Field field(int i) {
                      n[i],          i == 0 ? modeWords : i == 1 ? rateWords : 0};
     }
     case PITCHES:  // this layer's; KEY and SCALE belong to every layer, on GLO
+      if (!i && bass(kind)) {
+        phaseDial = v[P_CHORD] & 3;
+        return (Field){&phaseDial, 0, 3, 1, "PHASE", phases};
+      }
       if (i == 0)
         return (Field){v + P_CHORD, 0, CHORD_KINDS - 1, 1, "CHORD", chordWords};
       if (i == 1)
@@ -117,7 +123,7 @@ static Field field(int i) {
         return (Field){g + G_TUNE, 1, 99, 1, "TUNE", 0};
       if (i == 2)
         return (Field){g + G_OUT, 0, 2, 1, "OUT", outWords};
-      return (Field){g + G_SYNC, 0, 1, 1, "SYNC", syncWords};
+      return (Field){g + G_SYNC, 0, 2, 1, "SYNC", syncWords};
     default:
       if (i == 0)
         return (Field){g + G_TIME, 0, 3, 1, "TIME", timeWords};
@@ -128,7 +134,58 @@ static Field field(int i) {
       return (Field){g + G_CLICK, 0, 2, 1, "CLICK", clickWords};
   }
 }
-static int stepKey = -1, stepTouched;
+static Field field(int i) { return fieldOn(page, i); }
+static int stepKey = -1, stepTouched, lockBank;
+static int lockView(void) { return page == SEQ && stepKey >= 0 && lockBank; }
+static int findEvent(int step, int param) {
+  for (unsigned i = 0; i < song.count; i++) {
+    unsigned e = song.note[i];
+    if (automation(e) && layerOf(e) == slot && atOf(e) == step && ((e & LOCK) ? lenOf(e) - 1 : 0) == param)
+      return i;
+  }
+  return -1;
+}
+static void editLock(int i, int d) {
+  Field f = fieldOn(lockBank - 1, i);
+  int id = f.at - patch()->v, n = findEvent(editStep, id);
+  int value = n < 0 ? *f.at : noteOf(song.note[n]);
+  int next = clamp(value + d * f.step, f.min, f.max);
+  if (slot < 0 || !lockField(id))
+    return;
+  editing(0);
+  unsigned e = eventAt(slot, editStep, id, next);
+  if (n < 0)
+    addNote(e);
+  else
+    song.note[n] = value == f.min && d < 0 ? 0 : e;
+}
+static unsigned padsNow;
+static int padTake = -1, padStep = -1;
+static void capturePads(unsigned pads) {
+  if (padTake < 0)
+    return;
+  int tick = songSub;
+  if (overlay != PERFORM || !running || tick < 0 || slot != padTake) {
+    padTake = -1;
+    return;
+  }
+  int step = tick / STEP % loopSteps();
+  if (!pads || (padStep == step && pads == padsNow))
+    return;
+  if (padStep < 0) {
+    snapshot(slot, W_STEPS, 0);
+    stepsEdited = 0;
+  }
+  padStep = step;
+  int n = findEvent(step, 0);
+  if (n >= 0)
+    pads |= noteOf(song.note[n]) | (lenOf(song.note[n]) - 1) << 7;
+  unsigned e = eventAt(slot, step, 0, pads);
+  if (n >= 0)
+    song.note[n] = e;
+  else if (!addNote(e))
+    padTake = -1;
+}
 static unsigned stepTime;
 static void turnKnob(int i, int d) {
   if (!d)
@@ -144,11 +201,14 @@ static void turnKnob(int i, int d) {
     return;
   if (page == SEQ) {
     stepTouched = 1;
-    editNotes(i, d);
+    if (lockView())
+      editLock(i, d);
+    else
+      editNotes(i, d);
     return;
   }
   Field f = field(i);
-  if ((page == PITCHES && !i && (drum(kind) || mono(kind)))) {
+  if (page == PITCHES && !i && !bass(kind) && (drum(kind) || mono(kind))) {
     say("ONE NOTE AT A TIME");
     return;
   }
@@ -159,7 +219,7 @@ static void turnKnob(int i, int d) {
     return;
   }
   if (page == GLOBAL && i == 0 && clockLeads()) {
-    say("TEMPO COMES FROM USB");
+    say("TEMPO COMES FROM MIDI");
     return;
   }
   int now = *f.at, next = clamp(now + d * f.step, f.min, f.max);
@@ -167,6 +227,8 @@ static void turnKnob(int i, int d) {
   if (page == FX && i == FX_FILTER && (now - 64) * (next - 64) < 0)
     next = 64;
   *f.at = next;
+  if (f.at == &phaseDial)
+    patch()->v[P_CHORD] = (patch()->v[P_CHORD] & ~3) | next;
   if (page == GLOBAL && i == 3)
     say("LENGTH OF THE NEXT LAYER");
 }
@@ -185,10 +247,15 @@ static void openPage(int p) {
 
 static void tellKey(int bus, int note, int vel);
 static void holdDuo(void);
-static unsigned padsNow, soloNow, friendPads, friendSolo;
+static unsigned soloNow, friendPads, friendSolo;
 // Keys. Remember what each one started, so its release always finds it.
-static struct { uint8_t on, bus, note; } sent[KEY_COUNT];
-static void letKey(int k) {
+// Notes from MIDI follow the keys in the same list, each with where it came from.
+enum { MIDI_NOTES = 16, SENDERS = KEY_COUNT + MIDI_NOTES };
+static struct {
+  uint8_t on, bus, note;
+  uint16_t from;
+} sent[SENDERS];
+static __attribute__((noinline)) void letKey(int k) {
   if (!sent[k].on)
     return;
   sent[k].on = 0;
@@ -198,6 +265,57 @@ static void letKey(int k) {
 }
 static void letKeys(void) {
   for (int k = 0; k < KEY_COUNT; k++) letKey(k);
+}
+static void letMidi(void) {
+  for (int k = KEY_COUNT; k < SENDERS; k++) letKey(k);
+}
+static void letAll(void) {
+  letKeys();
+  letMidi();
+}
+static void startNote(int k, int note, int vel) {
+  sent[k].on = 1;
+  sent[k].bus = busNow();
+  sent[k].note = note;
+  post(E_ON, sent[k].bus, note, vel);
+  tellKey(sent[k].bus, note, vel);
+  captureOn(note, vel);
+}
+// MIDI names a pitch. One in the scale becomes its degree, so chords and a
+// later change of key treat it like a played key. The rest stay chromatic.
+static int noteFrom(int pitch) {
+  // The General MIDI drums from C1, and the same again in every octave.
+  static const uint8_t hit[] = {KICK, RIM, SNARE, CLAP, SNARE, TOM, HAT, TOM, HAT, TOM, OPEN_HAT, TOM};
+  if (drum(kind))
+    return pitch == 70 ? SHAKER : hit[pitch % 12];
+  while (pitch < 24) pitch += 12;
+  while (pitch > 108) pitch -= 12;
+  for (int n = 0; song.g[G_SCALE] != SCALE_CHROMATIC && n < CHROMA; n++)
+    if (pitchOf(kind, n, 0) == pitch)
+      return n;
+  int note = pitch - home[kind] + 83;
+  while (note < CHROMA) note += 12;
+  while (note > 127) note -= 12;
+  return note;
+}
+static void heardMidi(int status, int pitch, int vel) {
+  int what = status >> 4, from = (status & 15) << 7 | pitch, empty = -1;
+  if (song.g[G_MIDI] && (status & 15) != song.g[G_MIDI] - 1)
+    return;
+  if (what == 11 && (pitch == 120 || pitch >= 123))  // all sound or all notes off
+    letMidi();
+  if (what != 8 && what != 9)
+    return;
+  for (int k = KEY_COUNT; k < SENDERS; k++) {
+    if (sent[k].on && sent[k].from == from)
+      letKey(k);
+    if (!sent[k].on)
+      empty = k;
+  }
+  if (what == 8 || !vel || empty < 0)
+    return;
+  sent[empty].from = from;
+  startNote(empty, noteFrom(pitch), 1 + vel * 3 / 128);
 }
 static int noteFor(int k) {
   int o = patch()->v[P_OCT] - 2;
@@ -257,7 +375,8 @@ static void keyboard(void) {
         if (w >= 0) {
           followBar = 0;
           int step = editBar * 16 + w;
-          if (stepKey >= 0 && !stepTouched)
+          lockBank = 0;
+          if (stepKey >= 0 && !stepTouched && timeNow - stepTime < 400)
             tapStep(editStep);
           stepKey = -1;
           // A step that is there waits: a tap cuts it, a hold lets the knobs change it.
@@ -266,8 +385,11 @@ static void keyboard(void) {
             stepKey = k;
             stepTouched = 0;
             stepTime = timeNow;
-          } else
+          } else {
             tapStep(step);
+            stepKey = slot >= 0 && stepHas(step) ? k : -1;
+            stepTouched = 1;
+          }
         }
       }
       if (stepKey == k && !held) {
@@ -295,12 +417,7 @@ static void keyboard(void) {
       lastNote = note;
       if (drum(kind))
         editRow = note;
-      sent[k].on = 1;
-      sent[k].bus = busNow();
-      sent[k].note = note;
-      post(E_ON, sent[k].bus, note, vel);
-      tellKey(sent[k].bus, note, vel);
-      captureOn(note, vel);
+      startNote(k, note, vel);
     }
     if (!held && !holdByte)
       letKey(k);
@@ -311,6 +428,7 @@ static void keyboard(void) {
       if (!(down >> k & 1))
         letKey(k);
   held = holdByte;
+  capturePads(pads);
   padsNow = overlay == PERFORM ? pads : 0;
   soloNow = solo;
   gestures = padsNow | friendPads;
@@ -372,14 +490,25 @@ static void controls(void) {
   }
   holds();
   if (layer) {
-    letKeys();
+    stepKey = -1;
+    letAll();
     turnLayer(layer);
     editBar = 0;
     posterUntil = timeNow + POSTER_MS;
   }
   if (flavour) {
-    // ALGORITHM sets compressor release on THUNDER and rhythm elsewhere.
-    if (page == FX && !overlay)
+    // ALGORITHM sets compressor release on THUNDER and rhythm elsewhere,
+    // and on SETUP the MIDI channel.
+    if (page == SEQ && stepKey >= 0 && slot >= 0 && !overlay) {
+      lockBank = clamp(lockBank + flavour, 0, 2);
+      stepTouched = 1;
+    } else if (page == PITCHES && bass(kind) && !overlay) {
+      uint8_t *v = patch()->v + P_CHORD;
+      *v = (clamp((*v >> 2) + flavour, 0, 31) << 2) | (*v & 3);
+    } else if (page == SETUP && !overlay) {
+      letMidi();
+      song.g[G_MIDI] = clamp(song.g[G_MIDI] + flavour, 0, 16);
+    } else if (page == FX && !overlay)
       patch()->v[P_PULSE] = clamp(patch()->v[P_PULSE] + flavour, 1, PULSES);
     else
       turnFlavour(flavour);
@@ -425,8 +554,20 @@ static void controls(void) {
     openPage(ENV);
   if (button_pressed(BTN_LFO))
     openPage(LFO);
-  if (button_pressed(BTN_EDIT))
-    undoHere();
+  if (button_pressed(BTN_EDIT)) {
+    if (overlay == PERFORM && slot >= 0 && !recording) {
+      borrowed = 1;
+      padTake = -1;
+      snapshot(slot, W_STEPS, 0);
+      for (unsigned i = 0; i < song.count; i++) {
+        unsigned e = song.note[i];
+        if (automation(e) && !(e & LOCK) && layerOf(e) == slot)
+          song.note[i] = 0;
+      }
+      say("PADS CLEARED");
+    } else
+      undoHere();
+  }
 
   static unsigned arpTime, homeTime, saveTime, recTime, gloTime;
   static int gloDown, arpDown, homeDown, saveDown, recDown, wasRecording;
@@ -465,7 +606,7 @@ static void controls(void) {
   }
   if (homeDown && button_held(BTN_HOME) && timeNow - homeTime >= 600) {
     homeDown = 0;
-    letKeys();
+    letAll();
     hush(255);
     say("SILENCE");
   }
@@ -490,7 +631,7 @@ static void controls(void) {
       handUndo = (handUndo | 1u << kind) & ~(256u << kind);
     }
     fresh(p, kind);
-    p->v[P_FLAV] = old.v[P_FLAV];
+    turnFlavour(old.v[P_FLAV]);
     p->v[P_BARS] = old.v[P_BARS];
     p->v[P_USED] = old.v[P_USED];
     p->v[P_OCT] = old.v[P_OCT];
@@ -502,7 +643,16 @@ static void controls(void) {
     saveSong();
   }
 
-  if (button_pressed(BTN_REC)) {
+  if (button_pressed(BTN_REC) && overlay == PERFORM) {
+    borrowed = 1;
+    if (padTake >= 0)
+      padTake = -1;
+    else if (slot >= 0 && running && songSub >= 0 && !recording) {
+      padTake = slot;
+      padStep = -1;
+    } else
+      say("PLAY A LAYER FIRST");
+  } else if (button_pressed(BTN_REC)) {
     recTime = timeNow;
     recDown = 1;
     wasRecording = recording;

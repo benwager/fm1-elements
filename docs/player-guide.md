@@ -34,7 +34,7 @@ Up to eight layers can be stacked. REC on a layer you already recorded adds more
 
 EARTH, FIRE and WIND play one note at a time and slide when notes overlap. The others play chords, one key at a time: a new key takes over from the last, and letting it go brings the held key back. On **SEL → CHORD → 1 NOTE** the keys stack into a chord of your own. Hold **REC** to clear the layer, and keep holding to clear every layer (EDIT brings them back).
 
-**ALGORITHM** picks one of eight flavours of the layer. A pitched flavour brings its own envelope. The first four flavours of each pitched layer have the knobs in the table above. The last four each swap some of them for other moves, and many also change the last FX knob:
+**ALGORITHM** picks a flavour for the layer. A pitched flavour brings its own envelope. The first four flavours of each pitched layer have the knobs in the table above. Later flavours can swap in these moves and change the last FX knob.
 
 | Move | What it does |
 | --- | --- |
@@ -53,6 +53,30 @@ For example, EARTH's LOW TIDE has a wub with a RATE knob, SUBMARINE plucks inste
 
 The picture plays along: lightning strikes on drum hits, the ground swells with the bass, balloons climb with the notes you hold, the turbines speed up with the lead, a cabin window lights for each key, and the arpeggio lights the ring. Every layer's four HOME knobs move its picture: DECAY holds the lightning and CRACK forks it, SLIDE sways the pebbles and GRIT makes the cracks glow, TUNE changes the rain, BOW fills the sail and DEPTH brings up a whale, a kite flies at the pitch of the lead (GLIDE eases it, BEND curls its tail), CRACK splits the iceberg, SHAPE squares the radio waves, ORBIT and SPEED send a moon and a comet around the planet, and STARS thins the night sky out or fills it up.
 
+### Extra flavours
+
+Turn **ALGORITHM** on HOME past the original eight sounds.
+
+| Layer | Extra flavours |
+| --- | --- |
+| FIRE | TALKBOX for vowel sweeps, STEEL GROWL for metallic movement, HOT BRASS for driven horns |
+| WIND | STAB for a short horn hit, BOING for a springy pitch bend |
+| ICE | NOEL for bright Christmas bells, MUSIC BOX for a short plucked chime |
+| SIGNAL | DROID for robotic chirps, SCRATCH for a digital pitch dive |
+
+### Bass timing and punch
+
+On **EARTH** or **FIRE**, tap **SEL** and turn **knob 1**. Try LOW TIDE or TALKBOX with WUB turned up to hear the timing clearly.
+
+| PHASE | What you hear |
+| --- | --- |
+| OFF | The original offbeat wub, open halfway through each cycle |
+| ON | The wub opens on the beat |
+| RESET | Each note starts a fresh cycle, including slides |
+| FREE | The cycle keeps moving through stops and restarts |
+
+On the same page, turn **ALGORITHM** for **PUNCH** from 0 to 31. Zero keeps the original sound. Turning it up drives the upper bass, reinforces the clean sine underneath and adds a brief attack that carries on small speakers. Tap **SEL** again to return to HOME.
+
 ## Buttons
 
 | Button | Tap: four knobs for this layer | Hold |
@@ -61,9 +85,9 @@ The picture plays along: lightning strikes on drum hits, the ground swells with 
 | ENV | ATTACK, DECAY, SUSTAIN, RELEASE (drums: BODY, CHOKE) | |
 | LFO | SHAPE, RATE, DEPTH, TO | |
 | ARP | MODE, RATE, RANGE, GATE. Works on every layer | latch the keys |
-| SEQ | the layer's steps, on the white keys. Tap to add or cut. Hold a step and turn the knobs to change it. OCT changes bar | remix: FLIP, VARY, HALF, DOUBLE, EARLY, LATE, THIN, BUSY |
-| SEL | CHORD, OCTAVE, HOLD, LEVEL (current layer) | the layers |
-| GLO | TEMPO, KEY, SCALE, BARS (shared). Again: echo TIME, REPEATS, ROOM, CLICK. Again: SWING, TUNE (±50 cents), OUT, SYNC. Fourth tap opens the DSP meter | join a friend, or leave |
+| SEQ | the layer's steps, on the white keys. Tap to toggle. Hold to select without clearing. While held, turn ALGORITHM for sound and FX locks. OCT changes bar | remix: FLIP, VARY, HALF, DOUBLE, EARLY, LATE, THIN, BUSY |
+| SEL | CHORD, OCTAVE, HOLD, LEVEL. On EARTH and FIRE, knob 1 sets PHASE and ALGORITHM sets PUNCH. | the layers |
+| GLO | TEMPO, KEY, SCALE, BARS (shared). Again: echo TIME, REPEATS, ROOM, CLICK. Again: SWING, TUNE (±50 cents), OUT, SYNC, and **ALGORITHM** sets the MIDI channel. Fourth tap opens the DSP meter | join a friend, or leave |
 | HOME | back to the picture. On the picture: hide everything else, or bring it back | silence everything |
 | EDIT | undo the last recording, step edits, remix, clear or reset **of this layer**. Again to redo. Lit when there is something to undo | |
 | PLAY | play or stop | the layers |
@@ -85,6 +109,22 @@ The last FX knob is **DIRT** on THUNDER, EARTH, FIRE and SIGNAL, **ROOM** on RAI
 In SEQ, **HITS** repeats a step up to four times inside its own length, for drum rolls and stutters. On a flavour that beats in time (a wub, growl, sweep, tremolo or stutter), that knob sets the beat's speed for the step instead: SAME, x2, TRIP or HALF. The dots on a step show how many. **FORCE** is how hard a drum is hit, and **SHIFT** moves the whole drum earlier or later.
 
 Recorded notes go through the same knobs, arpeggiator and effects as live ones. Change them at any time.
+
+### Lock a sound to a step
+
+1. Tap **SEQ**. Tap a white key to turn a step on or off. Hold an active step for at least 0.4 seconds to select it without clearing it.
+2. Keep the key down. Turn **ALGORITHM** one click right for the four HOME controls, or two clicks for FX. Turn back to the start for the usual note controls.
+3. Turn a knob to lock its value. Locked dials light up. To clear one, turn down to the minimum and then one click further. Release the key to finish.
+
+Locks last one sixteenth. They follow the layer’s grid, including all drum rows on that step. A lock on a sound knob follows that knob’s position if you switch flavours. Removing the last note on a step also removes its locks. **EDIT** undoes a group of edits.
+
+### Record the performance pads
+
+Play a recorded layer and finish any note take. Hold **FX**, tap **REC** and keep holding **FX**. When **REC PADS** appears, play the white keys. Release **FX** or tap **REC** again to finish. Each sixteenth remembers the combination of pads you held. Another pass adds pads. The four whole-mix knobs stay live.
+
+Pads affect the whole mix and repeat at the selected layer’s length. Mute that layer to silence its pad events. Hold **FX** and tap **EDIT** to clear just its recorded pads. Release **FX** and tap **EDIT** to undo.
+
+Notes, locks and recorded pads share 2,048 slots. Each locked knob uses one slot. All pads on the same step of a layer share one slot. Stop playback and tap **SAVE** to keep them. Loops saved in 1.0.2 load in 1.0.3. Use 1.0.3 on both devices for DUO and keep a backup before returning to older firmware.
 
 ## Play together
 
@@ -125,7 +165,30 @@ USB carries the stereo mix after effects, 6 dB below the speaker's level, so a f
 
 ### Follow Live’s tempo
 
-In Live’s Link, Tempo & MIDI settings, turn on **Sync** for the FM-1’s MIDI output. When the clock arrives, the FM-1 takes Live’s tempo, and **TEMPO** on the GLO page reads **SYNC**. Live’s play starts the loop from the top and stop stops it; start Live from the beginning of a bar. The FM-1 can’t tell where Live is in the song, so a continue also starts from the top. About half a second after the clock stops, the FM-1 runs on its own tempo again. To ignore the clock, set **SYNC** on the third GLO page to OFF. In a duo, the host follows Live and the guest follows the host. Turn off **Track** and **Remote** for the FM-1’s input, because a duo’s link messages also reach the computer.
+In Live’s Link, Tempo & MIDI settings, turn on **Sync** for the FM-1’s MIDI output. When the clock arrives, the FM-1 takes Live’s tempo, and **TEMPO** on the GLO page reads **SYNC**. Live’s play starts the loop from the top and stop stops it; start Live from the beginning of a bar. The FM-1 can’t tell where Live is in the song, so a continue also starts from the top. About half a second after the clock stops, the FM-1 runs on its own tempo again. To ignore the clock, set **SYNC** on the third GLO page to OFF; to have Live follow the FM-1 instead, set it to SEND and turn on **Sync** for the FM-1’s MIDI input. In a duo, the host follows Live and the guest follows the host. Turn off **Track** and **Remote** for the FM-1’s input, because a duo’s link messages also reach the computer.
+
+## Play from a sequencer or keyboard
+
+ELEMENTS plays notes that arrive at the **MIDI IN** jack (3.5 mm TRS) or over **USB MIDI**. They play the layer in hand, like the keys: its knobs, chords, arpeggiator and effects apply, **REC** records them, and a friend in a duo hears them.
+
+1. Tap **GLO three times** from HOME for SETUP.
+2. Turn **ALGORITHM** to choose the channel: **OMNI** for all of them (the default), or **CH1** to **CH16**. It shows under the picture.
+3. Stop the loop and tap **SAVE** to keep it. In a duo, each device has its own channel.
+
+- Notes sound at the pitch you send, whatever OCTAVE says. Very low and high ones move into the layer's range by octaves. On SUN, SEA, ICE, MOON and AIR, set CHORD on the SEL page to **1 NOTE** to play your own chords.
+- THUNDER and RAIN follow the General MIDI drums: 36 kick, 37 rim, 38 snare, 39 clap, 42 hat, 45 tom, 46 open hat, 70 shaker. Other octaves repeat them.
+- Velocity has three strengths, as in a recorded loop: 1–42, 43–85 and 86–127.
+- HOLD latches the keys only. A MIDI note ends with its note-off, with All Notes Off, or when you turn to another layer.
+
+### Share a tempo with other gear
+
+**SYNC**, the last knob on SETUP, decides who leads.
+
+- **AUTO** (the default) follows MIDI clock from the MIDI IN jack or USB, with its start and stop. If both send clock, the first one leads until it stops for a second.
+- **OFF** ignores clock. Notes still play.
+- **SEND** makes ELEMENTS the leader. Its clock goes out over **USB** all the time, and PLAY starts and stops the other gear. The FM-1's jack is an input only, so gear without USB needs a computer or a USB MIDI host box in between. Press PLAY after everything is connected.
+
+In a duo, only the host follows or sends clock.
 
 ## Load
 

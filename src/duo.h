@@ -4,7 +4,7 @@
 // a note. The player who holds GLO visits. Their own loop waits in memory.
 //
 // Everything is a control change, and its channel says what it carries.
-enum { PROTOCOL = 42 };
+enum { PROTOCOL = 43 };
 enum { W_BYTE = 0, W_NOTE = 6, W_KEY = 10, W_HELD, W_TIME, W_ORDER, W_CHECK, W_LINK };
 enum {
   O_HERE = 32,
@@ -63,7 +63,7 @@ static int travels(int id) {  // which output and which layer is in hand stay pr
     return id != B_SONG + G_OUT && id != B_SONG + G_KIND && id - B_SONG <= G_SCALE;
   return id < B_HANDS || (id - B_HANDS) % P_SIZE != P_KIND;
 }
-static unsigned noteAt(unsigned i) { return i < song.count && velOf(song.note[i]) ? song.note[i] : 0; }
+static unsigned noteAt(unsigned i) { return i < song.count && occupied(song.note[i]) ? song.note[i] : 0; }
 static int blockOf(int id) { return id < B_HANDS ? id / P_SIZE : LAYERS; }
 static void layerGone(int l) {
   for (int i = 0; i < P_SIZE; i++) sentByte[l * P_SIZE + i] = arriving[l].v[i] = 0;
@@ -212,7 +212,7 @@ static void takeByte(int id, int v) {
     song.g[id - B_SONG] = v;
   } else if (id >= B_HANDS) {
     int i = (id - B_HANDS) % P_SIZE;
-    if (validByte(i, v))
+    if (validByte((id - B_HANDS) / P_SIZE, i, v))
       friendHand[(id - B_HANDS) / P_SIZE].v[i] = v;
     return;
   } else {
@@ -236,7 +236,7 @@ static void takeByte(int id, int v) {
       if (i != P_USED)
         return;
       for (int k = 0; k < P_SIZE; k++)
-        if (!validByte(k, arriving[l].v[k]))
+        if (!validByte(arriving[l].v[P_KIND], k, arriving[l].v[k]))
           return;  // the checks will ask again
       post(E_KILL, l, 0, 0);
       wipeNotes(&song, l);
@@ -245,11 +245,12 @@ static void takeByte(int id, int v) {
       gone &= ~(1u << l);  // that place belongs to another layer now
       for (int k = 0; k < P_SIZE; k++) sentByte[l * P_SIZE + k] = arriving[l].v[k];
     } else {
-      if (!validByte(i, v))
+      if (!validByte(song.stack[l].v[P_KIND], i, v))
         return;
       if (i == P_KIND && v != song.stack[l].v[i]) {
         post(E_KILL, l, 0, 0);
         lostLayer(l, "YOUR FRIEND GOT THERE FIRST");
+        song.stack[l].v[P_FLAV] = song.stack[l].v[P_CHORD] = 0;
       }
       song.stack[l].v[i] = v;
     }
@@ -426,7 +427,7 @@ static void leave(const char *why) {
   if (!linked)
     return;
   if (!host) {
-    letKeys();
+    letAll();
     for (int i = 0; i < 12; i++) takes[i].on = 0;
     recording = 0;
   }
@@ -451,7 +452,7 @@ static void join(int asHost) {
   linked = 0;
   host = asHost;
   if (!host) {
-    letKeys();
+    letAll();
     endTake();
     post(E_STOP, 0, 0, 0);
     post(E_KILL, 255, 0, 0);
@@ -514,7 +515,7 @@ static void transmit(void) {
   sendHere();
   // Name a few held keys on every pass. One that is not named is let go.
   for (int n = 0; n < 2; n++) {
-    held = (held + 1) % KEY_COUNT;
+    held = (held + 1) % SENDERS;
     if (sent[held].on)
       wire(W_HELD, sent[held].note, sent[held].bus);
   }
@@ -655,12 +656,12 @@ static const char *duoStage(void) {
       return fault ? "TRYING AGAIN" : "LOOKING FOR A FRIEND";
   }
 }
-// The computer's clock leads this FM-1, or in a duo the host's (who passes it on).
+// A clock from USB or the MIDI jack leads this FM-1, or in a duo the host's (who passes it on).
 static void followClock(void) {
 #if FOMA_MIDI_CLOCK
-  int want = (!linked || host) && !song.g[G_SYNC];
+  int want = (!linked || host) && !song.g[G_SYNC] ? MIDI_USB | MIDI_TRS : 0;
   if (want != synced) {
-    clock_follow(want ? MIDI_USB : 0);
+    clock_follow(want);
     synced = want;
   }
   int c = clockCue;
@@ -734,8 +735,11 @@ static void radio(void) {
   }
   uint8_t status, cc, v;
   int src;
-  while ((src = midi_read(&status, &cc, &v)))
-    if (up && src == MIDI_BLE && (status & 0xf0) == 0xb0 && cc < 128 && v < 128)
+  // Leave the rest for the next pass rather than lose a note's end to a full mailbox.
+  while (mailIn - mailOut < 40 && (src = midi_read(&status, &cc, &v)))
+    if (src != MIDI_BLE)
+      heardMidi(status, cc, v);
+    else if (up && (status & 0xf0) == 0xb0 && cc < 128 && v < 128)
       receive(status & 15, cc, v);
   for (int i = 0; linked && i < 32; i++)
     if (theirs[i].on && timeNow - theirs[i].seen > 1100) {

@@ -435,6 +435,7 @@ let midiOut = null
 let midiIn = null
 const midiBytes = (p) => {
   const st = p & 0xff
+  if (st >= 0xf8) return [st] // clock, start and stop are one byte
   return st >= 0xc0 && st < 0xe0 ? [st, (p >> 8) & 0x7f] : [st, (p >> 8) & 0x7f, (p >> 16) & 0x7f]
 }
 async function midiPorts() {

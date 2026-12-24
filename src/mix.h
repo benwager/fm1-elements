@@ -30,7 +30,7 @@ static int glideTo(int now, int target) {
   return now + (step ? step : (d > 0) - (d < 0));
 }
 static int soloed;
-static volatile int soloMask;
+
 static void prepareBus(int b) {
   const Patch *p = patchOf(b, kindOf(b));
   const uint8_t *v = p->v;
@@ -41,7 +41,7 @@ static void prepareBus(int b) {
     busK[b][i] = clamp(v[P_K + i] + (to == TO_KNOB + i ? truncShift(mod, 1) : 0), 0, 127);
   busTone[b] = to == TO_TONE ? truncShift(mod, 1) : 0;
   busPitch[b] = to == TO_PITCH ? mod * v[P_LFO + 2] / 127 * 8 : 0;
-  int muted = b < LAYERS && (soloMask ? !(soloMask >> b & 1) : v[P_MUTE]);
+  int muted = b < LAYERS && (soloMask ? !(soloMask >> b & 1) : song.stack[b].v[P_MUTE]);
   int wet = to == TO_ECHO ? (mod + v[P_LFO + 2]) / 2 : 0;
   int gain = v[P_MIX + MIX_LEVEL];
   if (depth && to == TO_LEVEL)
@@ -351,7 +351,7 @@ static void renderChunk(int32_t *out, int32_t *usb, int n) {
   static const uint8_t lengths[] = {15, 20, 30, 45};
   cycleTick++;
   cycleBudget = 1;  // At most 16 new samples across the entire stack.
-  unsigned fx = gestures;
+  unsigned fx = gestures | loopPads;
   // Reduce width quickly under pressure, restore it over a longer ramp.
   stereoGain = clamp(stereoGain + (lightMix ? -n : n / 4), 0, 256);
   liveGain = clamp(liveGain + (lightMix == 2 ? -n : n / 4), 0, 256);
@@ -433,6 +433,7 @@ static void renderChunk(int32_t *out, int32_t *usb, int n) {
   sweepNow = glideTo(sweepNow, clamp(sweep + squeeze[0], -64, 64) * 16);
   driveNow = glideTo(driveNow, clamp(drive + squeeze[1], 0, 127));
   unsigned start = stamp();
+  freePhase += phaseStep * (unsigned)n;
   DSP_CALL(renderOutput)(out, usb, n, phaseStep, lag, feed, fx);
   charge(OUTPUT_COST, start);
 }

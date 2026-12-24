@@ -78,7 +78,7 @@ static int sameSong(const Song *x, const Song *y) {
 }
 static void testSounds(void) {
   for (int k = 0; k < KINDS; k++)
-    for (int f = 0; f < 8; f++) {
+    for (int f = 0; f <= lastFlavour(k); f++) {
       blank();
       pickKind(k);
       song.hand[k].v[P_FLAV] = 0;
@@ -309,7 +309,7 @@ static double renderDiff(int k, int flav, int knob, int low, int high) {
     song.hand[k].v[P_MIX + MIX_ROOM] = 0;
     song.hand[k].v[P_FX + FX_ECHO] = 0;
     song.hand[k].v[P_FLAV] = flav;
-    for (int i = 0; i < 4; i++) song.hand[k].v[P_K + i] = moveStart[moveSets[k][flav][i]];
+    for (int i = 0; i < 4; i++) song.hand[k].v[P_K + i] = moveStart[movesOf(&song.hand[k])[i]];
     song.hand[k].v[P_K + knob] = go ? high : low;
     pass(1500);
     seed = 1;
@@ -342,9 +342,10 @@ static void testFlavours(void) {
   for (int k = 0; k < KINDS; k++) {
     if (drum(k) || k == SPACE)
       continue;
-    for (int f = 4; f < 8; f++)
+    for (int f = 4; f <= lastFlavour(k); f++)
       for (int i = 0; i < 4; i++) {
-        int m = moveSets[k][f][i], top = m == M_RATE ? RATES - 1 : 120;
+        Patch probe = {.v = {[P_KIND] = k, [P_FLAV] = f}};
+        int m = movesOf(&probe)[i], top = m == M_RATE ? RATES - 1 : 120;
         double d = renderDiff(k, f, i, m == M_RATE ? 0 : 5, top);
         if (d < 0.02) {
           printf("%s %s knob %s barely changes: %f\n", names[k], flavours[k][f], moveNames[m], d);
@@ -883,6 +884,58 @@ static void testSync(void) {
   assert(!running);
   pass(1200);
 }
+// SYNC on SEND: the loop's own clock goes out, and nothing coming in is followed.
+static void testSend(void) {
+  blank();
+  hostBpm100 = 12800;
+  song.g[G_SYNC] = 2;
+  pass(100);
+  outIn = 0;
+  int ticks = 0, starts = 0, stops = 0, since = 0, from = 0;
+  for (int b = 0; b < 1300; b++) {  // 120 BPM: 48 ticks a second, playing or not
+    if (b == 200 || b == 900)
+      buttonTaps = buttonsNow = 1u << BTN_PLAY;
+    if (b == 201 || b == 901)
+      buttonsNow = 0;
+    if (b == 700)  // over to OFF and back while it plays: in again on a bar
+      song.g[G_SYNC] = 1;
+    if (b == 720)
+      song.g[G_SYNC] = 2;
+    block();
+    assert(!clockLeads());
+    for (int i = 0; i < outIn; i++) {
+      int what = outbox[i] & 255;
+      assert(what == 0xf8 || what == 0xfa || what == 0xfc);
+      if (what == 0xfa) {
+        assert(running && songSub >= 0 && songSub % BAR < 4 && (outbox[i + 1] & 255) == 0xf8);
+        since = 0;
+        from = songSub / BAR * BAR;
+        starts++;
+      }
+      stops += what == 0xfc;
+      ticks += what == 0xf8;
+      since += what == 0xf8;
+    }
+    if (starts && stops < starts)
+      assert(since - 1 == (songSub - from) / 4);
+    outIn = 0;
+  }
+  printf("sent %d ticks\n", ticks);
+  assert(starts == 2 && stops == 2 && ticks > 48 * 1280 * 0.0058 - 3 && ticks < 48 * 1280 * 0.0058055 + 3);
+  // After the count-in for a take, the start falls on the first beat.
+  buttonTaps = 1u << BTN_REC;
+  for (starts = 0; !starts;) {
+    outIn = 0;
+    block();
+    for (int i = 0; i < outIn; i++) starts += (outbox[i] & 255) == 0xfa;
+    assert(!starts == (songSub < 0));
+  }
+  song.g[G_SYNC] = 0;
+  hostBpm100 = 0;
+  outIn = 0;
+  stopped();
+  outIn = 0;
+}
 static void testBare(void) {
   blank();
   pickKind(AIR);
@@ -953,16 +1006,298 @@ static void testBare(void) {
   pass(1500);
   assert(bars() == 3);
 }
+// Inspect the cutoff and transient at the same instant for each clock.
+static void testBassPhase(void) {
+  blank();
+  pickKind(EARTH);
+  patch()->v[P_K + 1] = 127;
+  prepareBus(HAND);
+  lfoPhase = 0;
+  freePhase = 0x10000000u;  // halfway through an eighth-note cycle
+  Tone initial = *startTone(HAND, EARTH, 36, 14, 1, 3, 0, 0, 0);
+  int cut[5], out[CHUNK][2] = {0};
+  for (int i = 0; i < 5; i++) {
+    patch()->v[P_CHORD] = i == 4 ? 125 : i;
+    Tone v = initial;
+    renderTone(&v, out, CHUNK);
+    cut[i] = v.cut;
+    assert((v.pu != 0) == (i == 4));
+  }
+  assert(cut[1] > cut[0] && cut[2] == cut[1] && cut[3] == cut[1]);
+  patch()->v[P_CHORD] = 0;
+  hush(255);
+  block();
+}
+static void testAutomation(void) {
+  testBassPhase();
+  blank();
+  pickKind(FIRE);
+  assert(sizeof(Song) == 8856 && validSong(&song));
+  turn(ENC_ALGORITHM, 8);
+  tap(BTN_SEL);
+  turn(ENC_KNOB1, 2);
+  turn(ENC_ALGORITHM, 31);
+  assert(patch()->v[P_CHORD] == 126 && patch()->v[P_FLAV] == 8);
+  tap(BTN_SEQ);
+  down(1);
+  turn(ENC_ALGORITHM, 1);
+  assert(lockView());
+  int original = patch()->v[P_K + 1];
+  turn(ENC_KNOB2, 2);
+  turn(ENC_KNOB3, 10);
+  turn(ENC_ALGORITHM, 1);
+  turn(ENC_KNOB1, -3);
+  turn(ENC_KNOB4, 12);
+  down(0);
+  assert(stepHas(0) && noteCount() == 1 && song.count == 5);
+  assert(patch()->v[P_K + 1] == original && validSong(&song));
+  tap(BTN_PLAY);
+  assert(lockMask && busK[slot][1] == original + 6 && busK[slot][2] == RATES - 1);
+  assert(patchOf(slot, FIRE)->v[P_FX] == 55 && patchOf(slot, FIRE)->v[P_FX + FX_DIRT] == 36);
+  pass(140);
+  assert(!lockMask && busK[slot][1] == original);
+  down2(BTN_FX);
+  tapNow(BTN_REC);
+  assert(padTake == slot && !recording);
+  int at = songSub / STEP;
+  down((1u << whites[9]) | (1u << whites[15]));
+  pass(150);
+  down(0);
+  up2();
+  assert(padTake < 0 && findEvent(at, 0) >= 0 && findEvent(at + 1, 0) >= 0);
+  tap(BTN_PLAY);
+  assert(!loopPads && !lockMask);
+  tap(BTN_EDIT);
+  assert(findEvent(at, 0) < 0 && findEvent(0, P_K + 1) >= 0);
+  tap(BTN_EDIT);
+  assert(findEvent(at, 0) >= 0);
+  pass(300);
+  assert(!saveSong());
+  Song copy = song;
+  clearAll();
+  startSong();
+  assert(!memcmp(&copy, &song, sizeof song));
+  readAutomation(at);
+  assert(loopPads == (FREEZE | SWELL));
+  patch()->v[P_MUTE] = 1;
+  readAutomation(at);
+  assert(!loopPads);
+  patch()->v[P_MUTE] = 0;
+  readAutomation(at + 2);
+  assert(!loopPads);
+  page = SEQ;
+  editBar = 0;
+  down(1);
+  turn(ENC_ALGORITHM, 1);
+  turn(ENC_KNOB2, -100);
+  assert(noteOf(song.note[findEvent(0, P_K + 1)]) == 0);
+  turn(ENC_KNOB2, -1);
+  down(0);
+  assert(findEvent(0, P_K + 1) < 0 && stepHas(0));
+  strikeKey(0, 40);
+  assert(!stepHas(0) && findEvent(0, P_FX) < 0 && findEvent(at, 0) >= 0);
+  assert(!validByte(THUNDER, P_FLAV, 8) && !validByte(SUN, P_CHORD, 5));
+  unsigned e = eventAt(7, 255, 0, 65535);
+  assert(automation(e) && layerOf(e) == 7 && atOf(e) == 255 && !velOf(e));
+  assert(!automation(packNote(7, 255, 127, 512, 3, 4, 1)));
+}
+static void midi(int status, int a, int b) {
+  inbox[inIn++ & 63] = (unsigned)status | (unsigned)a << 8 | (unsigned)b << 16;
+}
+static int midiDown(void) {
+  int n = 0;
+  for (int k = KEY_COUNT; k < SENDERS; k++) n += sent[k].on;
+  return n;
+}
+// Notes over USB or the MIDI jack play the layer in hand, on the chosen channel.
+static void testMidi(void) {
+  blank();
+  inFrom = MIDI_TRS;
+  pickKind(EARTH);
+  assert(!song.g[G_MIDI]);
+  midi(0x95, 36, 127);
+  block();
+  assert(players[HAND].n == 1 && players[HAND].h[0].vel == 3);
+  // A hold latches keys, never MIDI, and velocity zero is an end too.
+  holdByte = 1;
+  midi(0x95, 36, 0);
+  block();
+  block();
+  holdByte = 0;
+  assert(!players[HAND].n && !midiDown());
+  // ALGORITHM on SETUP picks the channel. It leaves the flavour alone.
+  page = SETUP;
+  int flavour = patch()->v[P_FLAV];
+  turn(ENC_ALGORITHM, 6);
+  assert(song.g[G_MIDI] == 6 && patch()->v[P_FLAV] == flavour);
+  page = HOME;
+  midi(0x94, 36, 100);
+  midi(0xb5, 1, 64);
+  midi(0xe5, 0, 64);
+  block();
+  assert(!players[HAND].n);
+  static const uint8_t force[][2] = {{1, 1}, {42, 1}, {43, 2}, {85, 2}, {86, 3}, {127, 3}};
+  for (int i = 0; i < 6; i++) {
+    midi(0x95, 40, force[i][0]);
+    block();
+    assert(players[HAND].n == 1 && players[HAND].h[0].vel == force[i][1]);
+    midi(0x85, 40, 64);
+    block();
+    assert(!players[HAND].n);
+  }
+  // Every pitch sounds where it was sent, in any scale and on any layer.
+  for (int k = 0; k < KINDS; k++)
+    for (int scale = 0; scale <= SCALE_CHROMATIC; scale++) {
+      kind = k;
+      song.g[G_SCALE] = scale;
+      song.g[G_KEY] = scale;
+      for (int pitch = 0; pitch < 128; pitch++) {
+        int n = noteFrom(pitch);
+        if (drum(k)) {
+          assert(n >= 0 && n < ROWS);
+          continue;
+        }
+        assert(n >= 0 && n < 128 && pitchOf(k, n, 0) % 12 == pitch % 12);
+        if (pitch >= home[k] - 19 && pitch <= home[k] + 44 && pitch >= 24 && pitch <= 108)
+          assert(pitchOf(k, n, 0) == pitch);
+      }
+    }
+  kind = THUNDER;
+  assert(noteFrom(36) == KICK && noteFrom(38) == SNARE && noteFrom(42) == HAT && noteFrom(46) == OPEN_HAT &&
+         noteFrom(39) == CLAP && noteFrom(37) == RIM && noteFrom(45) == TOM && noteFrom(70) == SHAKER);
+  // Turning to another layer ends what MIDI holds, and the late note-off is harmless.
+  blank();
+  song.g[G_MIDI] = song.g[G_SCALE] = song.g[G_KEY] = 0;
+  pickKind(EARTH);
+  midi(0x90, 40, 100);
+  block();
+  assert(players[HAND].n == 1);
+  turn(ENC_PRESETS, 1);
+  assert(!players[HAND].n && !midiDown());
+  midi(0x80, 40, 0);
+  block();
+  // All notes off, and a burst larger than the player leaves nothing behind.
+  for (int i = 0; i < 30; i++) midi(0x90, 40 + i, 100);
+  for (int i = 0; i < 30; i++) midi(0x80, 40 + i, 0);
+  for (int i = 0; i < 6; i++) block();
+  assert(!players[HAND].n && !midiDown());
+  midi(0x90, 50, 100);
+  midi(0x90, 52, 100);
+  block();
+  midi(0xb0, 123, 0);
+  block();
+  assert(!players[HAND].n && !midiDown());
+  // MIDI records like the keys, and a save keeps the channel.
+  pickKind(EARTH);
+  song.g[G_MIDI] = 6;
+  tap(BTN_REC);
+  while (songSub < STEP) block();
+  midi(0x95, 36, 127);
+  pass(200);
+  midi(0x85, 36, 0);
+  pass(200);
+  tap(BTN_REC);
+  assert(slot >= 0 && notesIn(slot) == 1);
+  stopped();
+  tap(BTN_SAVE);
+  setup();
+  assert(song.g[G_MIDI] == 6 && layersUsed() == 1);
+  saved = 0;
+  inFrom = MIDI_BLE;
+}
+// A loop's sound that no note holds and no timer ends would ring for good.
+static int stray(int bus) {
+  const Player *q = &players[bus];
+  int n = 0;
+  for (int i = 0; i < TONES; i++) {
+    const Tone *v = &tones[i];
+    if (!v->on || !v->gate || v->bus != bus || v->live || v->off)
+      continue;
+    int kept = 0;
+    for (int k = 0; k < q->n; k++) kept |= !q->h[k].live && q->h[k].note == v->tag;
+    n += !kept;
+  }
+  return n;
+}
+static void onlyLayer(int k, int flav, int chord, int arp) {
+  Patch *p = &song.stack[0];
+  fresh(p, k);
+  p->v[P_FLAV] = flav;
+  p->v[P_USED] = p->v[P_BARS] = 1;
+  if (!mono(k))
+    p->v[P_CHORD] = chord;
+  p->v[P_ARP] = arp;
+  song.count = 0;
+}
+static unsigned rolled;
+static int roll(int n) {
+  rolled = rolled * 1664525u + 1013904223u;
+  return (int)(rolled >> 16) % n;
+}
+// HITS repeats a step inside its own length, and every repeat ends with it.
+static void testHits(void) {
+  for (int k = 0; k < KINDS; k++)
+    for (int chord = 0; chord < (drum(k) || mono(k) ? 1 : 5); chord += 2)
+      for (int len = 1; len <= 4; len++)
+        for (int rep = 1; rep <= 4; rep++) {
+          int flav = 0;
+          blank();
+          onlyLayer(k, flav, chord, 0);
+          while (pulses(&song.stack[0]) >= 0 && flav < lastFlavour(k)) onlyLayer(k, ++flav, chord, 0);
+          assert(pulses(&song.stack[0]) < 0);
+          if (k == RAIN)
+            song.stack[0].v[P_K + 3] = 0;  // POUR scatters drops of its own
+          song.note[0] = packNote(0, 4, drum(k) ? SNARE : 14, len, 3, rep, 0);
+          song.count = 1;
+          tap(BTN_PLAY);
+          while (songSub < 4 * STEP - 1) block();
+          int n = hits[0];
+          while (songSub < 7 * STEP) {
+            block();
+            assert(!stray(0));
+          }
+          assert(hits[0] - n == rep);
+          assert(!gated(0, -1) && !players[0].n);
+        }
+  // Whatever overlaps: chords, slides, the arpeggiator and shared steps.
+  for (int round = 0; round < 400; round++) {
+    int k;
+    do k = roll(KINDS);
+    while (drum(k));
+    blank();
+    int flav = roll(lastFlavour(k) + 1), chord = roll(5), arp = roll(3) ? 0 : 1 + roll(ARP_MODES - 1);
+    onlyLayer(k, flav, chord, arp);
+    song.g[G_SWING] = roll(12);
+    for (int i = 0; i < 14; i++) {
+      int at = roll(16), note = 7 + roll(14), len = 1 + roll(8), rep = 1 + roll(4);
+      song.note[i] = packNote(0, at, note, len, 3, rep, roll(2));
+    }
+    song.count = 14;
+    tap(BTN_PLAY);
+    while (songSub < BAR + 2 * BEAT) {
+      block();
+      assert(!stray(0));
+    }
+    tap(BTN_PLAY);
+    assert(!gated(0, -1));
+  }
+}
 int main(int argc, char **argv) {
   setup();
   pass(100);
   struct {
     const char *n;
     void (*f)(void);
-  } all[] = {{"sounds", testSounds}, {"stack", testStack},       {"pages", testPages},  {"knobs", testKnobs},
-             {"arp", testArp},       {"steps", testSteps},       {"gate", testGate},    {"undo", testUndo},
-             {"hold", testHold},     {"pictures", testPictures}, {"loud", testLoud},    {"bare", testBare},
-             {"sync", testSync},     {"flavours", testFlavours}, {"chords", testChords}};
+  } all[] = {{"sounds", testSounds}, {"stack", testStack},
+             {"pages", testPages},   {"knobs", testKnobs},
+             {"arp", testArp},       {"steps", testSteps},
+             {"gate", testGate},     {"undo", testUndo},
+             {"hold", testHold},     {"pictures", testPictures},
+             {"loud", testLoud},     {"bare", testBare},
+             {"sync", testSync},     {"flavours", testFlavours},
+             {"chords", testChords}, {"automation", testAutomation},
+             {"midi", testMidi},     {"send", testSend},
+             {"hits", testHits}};
   for (unsigned i = 0; i < sizeof all / sizeof *all; i++)
     if (argc < 2 || !strcmp(argv[1], all[i].n)) {
       all[i].f();

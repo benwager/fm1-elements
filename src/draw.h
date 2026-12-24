@@ -13,7 +13,7 @@ static const uint16_t cover[KINDS] = {RGB(139, 155, 205), RGB(243, 183, 101), RG
 static const char *const tags[KINDS] = {"BIG DRUMS",  "SUB BASS",   "PADS",      "ARPEGGIO",
                                         "PERCUSSION", "HEAVY BASS", "WARM KEYS", "STRINGS",
                                         "LEAD",       "BELLS",      "DRONE",     "DIGITAL"};
-static const char *const flavours[KINDS][8] = {
+static const char *const flavours[KINDS][11] = {
     {"SIEGE", "TITAN", "QUAKE", "SLAM", "TAIKO", "RAZOR", "CUT", "LOFT"},
     {"NIGHT FERRY", "UNDERCURRENT", "SILT", "PRESSURE DROP", "LOW TIDE", "SUBMARINE", "BRINE", "HALFLIGHT"},
     {"MOON POOL", "CIRROSTRATUS", "PALE BLUE", "HINTERLAND", "DAYBREAK", "MIRAGE", "VAPOUR TRAIL",
@@ -21,13 +21,16 @@ static const char *const flavours[KINDS][8] = {
     {"PEARL", "DEW", "PRISM", "KOTO", "MICA", "PETAL", "LYRA", "FLOE"},
     {"TIN ROOF", "PUDDLE", "GUTTER", "BAMBOO", "CAVE", "GLASS", "DRIZZLE", "MONSOON"},
     {"FAULT LINE", "AFTERSHOCK", "BLACK TIDE", "JUGGERNAUT", "IRON JAW", "CHAIN DRIVE", "NIGHTHAWK",
-     "GOLD KILLER"},
+     "GOLD KILLER", "TALKBOX", "STEEL GROWL", "HOT BRASS"},
     {"FELT", "TINE", "OPAL", "HONEY", "EMBER", "AMBER", "HARVEST", "RIPPLE"},
     {"NORTH SEA", "CELLO ROOM", "SILVER BOWS", "FELT ROSIN", "DOWNBOW", "VAULT", "PENDULUM", "SPINDRIFT"},
-    {"TRADE WIND", "WHISTLE", "REED", "KITE", "HOLLOW", "SIROCCO", "PENNANT", "GALE"},
-    {"ICICLE", "CHIME", "SLEIGH", "CELESTE", "HOAR", "BOWL", "CRYSTAL", "THAW"},
+    {"TRADE WIND", "WHISTLE", "REED", "KITE", "HOLLOW", "SIROCCO", "PENNANT", "GALE", "STAB", "BOING"},
+    {"ICICLE", "CHIME", "SLEIGH", "CELESTE", "HOAR", "BOWL", "CRYSTAL", "THAW", "NOEL", "MUSIC BOX"},
     {"BLUE HOUR", "STILL WATER", "ECLIPSE", "ALPENGLOW", "UMBRA", "SEA GLASS", "TRANQUIL", "FAR SIDE"},
-    {"PIXEL", "MODEM", "PAGER", "LASER", "FAX", "UPLOAD", "SONAR", "TILT"}};
+    {"PIXEL", "MODEM", "PAGER", "LASER", "FAX", "UPLOAD", "SONAR", "TILT", "DROID", "SCRATCH"}};
+#ifndef APP_VER  // tools/build.py gives it, from firmware.json
+#define APP_VER "0.0.0"
+#endif
 #include "scenes.h"
 #include "intro.h"
 static __attribute__((noinline)) int label(int x, int y, const char *s, int c) {
@@ -97,6 +100,15 @@ static int shownValue(const Field *f, int i) {
   return *f->at;
 }
 static void dials(void) {
+  if (lockView()) {
+    for (int i = 0; i < 4; i++) {
+      Field f = fieldOn(lockBank - 1, i);
+      int n = findEvent(editStep, f.at - patch()->v);
+      int v = clamp(n < 0 ? *f.at : noteOf(song.note[n]), f.min, f.max);
+      dial(i, f.name, v, f.words ? f.words[v] : 0, n < 0 ? DIM : tint[i]);
+    }
+    return;
+  }
   if (page == SEQ) {
     static const char *const tuned[] = {"NOTE", "LENGTH", "SLIDE", "HITS"}, *const drums_[] = {
                                                                                 "SOUND", "FORCE", "SHIFT",
@@ -148,7 +160,7 @@ static void dials(void) {
       word = "OFF";
     if (page == ARP && i == 2 && drum(kind))
       word = "-";
-    if (page == PITCHES && !i && (drum(kind) || mono(kind)))
+    if (page == PITCHES && !i && !bass(kind) && (drum(kind) || mono(kind)))
       word = chordWords[0];
     if (page == PITCHES && i == 1 && drum(kind))
       word = "-";
@@ -328,7 +340,13 @@ static void settingsPage(void) {
   view.half = 1;
   scene(kind, busNow());
   rect(8, 127, 77, 22, INK);
-  if (shared) {
+  if (page == SETUP) {
+    int x = label(8, 130, "MIDI ", DIM);
+    if (song.g[G_MIDI])
+      number(label(x, 130, "CH", GOLD), 130, song.g[G_MIDI], GOLD);
+    else
+      label(x, 130, "OMNI", GOLD);
+  } else if (shared) {
     // The busiest audio block of the last second, as a share of its deadline.
     int x = label(8, 130, lightMix == 2 ? "ECO2 " : lightMix ? "ECO " : "DSP ", DIM);
     label(number(x, 130, dspPeak, c), 130, "%", c);
@@ -359,6 +377,8 @@ static void settingsPage(void) {
   }
   if (notice)
     label(8, 168, notice, GOLD);
+  else if (page == PITCHES && bass(kind))
+    number(label(8, 168, "ALGO  PUNCH ", DIM), 168, patch()->v[P_CHORD] >> 2, GOLD);
   else if (page == FX && kind == THUNDER)
     label(8, 168, "ALGO: RELEASE / HOLD: PADS", DIM);
   else if (page == SETUP)
@@ -448,15 +468,19 @@ static void stepsPage(void) {
     // One dot for each time the step sounds.
     for (int h = 0; h < hitsAt(step); h++) rect(x + 3 + h * 5, y + 29, 4, 4, INK);
   }
-  label(8, 170, notice ? notice : "TAP ADD OR CUT / HOLD + KNOB", notice ? GOLD : DIM);
+  label(8, 170,
+        lockView() ? (lockBank == 1 ? "SOUND LOCK / BELOW MIN CLEARS" : "FX LOCK / BELOW MIN CLEARS")
+        : notice   ? notice
+                   : "TAP CUT / HOLD + ALGO LOCK",
+        notice ? GOLD : DIM);
   stepStrip(190);
   dials();
 }
 static void padsPage(void) {
   label(8, 24, "WHOLE MIX", GOLD);
-  right(232, 24, "LET GO TO RESET", DIM);
+  right(232, 24, padTake >= 0 ? "REC PADS" : notice ? notice : "REC FOR PADS", DIM);
   for (int i = 0; i < 16; i++) {
-    int x = 6 + (i % 4) * 58, y = 46 + (i / 4) * 36, on = (gestures & padBits[i]) != 0;
+    int x = 6 + (i % 4) * 58, y = 46 + (i / 4) * 36, on = ((gestures | loopPads) & padBits[i]) != 0;
     rect(x, y, 54, 32, on ? tint[i / 4] : PINE);
     number(x + 3, y, i + 1, on ? INK : DIM);
     label(x + 3, y + 15, padNames[i], on ? INK : PAPER);
@@ -617,6 +641,7 @@ static void draw(void) {
     notice = 0;
   if (introducing) {
     sunrise(timeNow - introStart);
+    right(234, 222, APP_VER, PAPER);
     return;
   }
   if (posterUntil && (int)(posterUntil - timeNow) > 0 && !overlay) {

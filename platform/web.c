@@ -260,7 +260,7 @@ int midi_read(uint8_t *status, uint8_t *d1, uint8_t *d2) {
 void midi_frame(uint32_t at) { (void)at; }
 void midi_send(uint8_t status, uint8_t d1, uint8_t d2) {
 #if FOMA_BLUETOOTH
-  if (air_state == BLE_READY) {
+  if (air_state == BLE_READY && status < 0xF8u) {
     air_send(status | (uint32_t)(d1 & 0x7Fu) << 8 | (uint32_t)(d2 & 0x7Fu) << 16);
   }
 #endif

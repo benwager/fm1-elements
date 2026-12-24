@@ -270,7 +270,9 @@ void midi_send(uint8_t status, uint8_t d1, uint8_t d2) {
   uint32_t pk = (st >> 4) | st << 8 | (uint32_t)(d1 & 0x7Fu) << 16 | (uint32_t)(d2 & 0x7Fu) << 24;
   midi_out_event(pk);
 #if FOMA_BLUETOOTH
-  bt_midi_out(pk, midi_ms());
+  if (st < 0xF8u) { /* (clock out is for USB: it would crowd a duo's link) */
+    bt_midi_out(pk, midi_ms());
+  }
 #endif
   irq_restore(f);
 }

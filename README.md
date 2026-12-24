@@ -6,13 +6,22 @@ Jam wirelessly in DUO on two FM-1s. Stack dirty sub-bass dub wubs, ambient pads 
 
 **Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
 
-[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.2**](https://github.com/benwager/fm1-elements/releases/download/v1.0.2/elements-1.0.2.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.3**](https://github.com/benwager/fm1-elements/releases/download/v1.0.3/elements-1.0.3.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Cheat sheet](docs/cheatsheet.pdf) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 | THUNDER · drums | EARTH · sub bass | AIR · pads | SPACE · arps |
 |:---:|:---:|:---:|:---:|
 | ![Lightning over the THUNDER scene](docs/THUNDER-home.png) | ![EARTH bass controls](docs/EARTH-home.png) | ![Hot air balloons on AIR](docs/AIR-home.png) | ![SPACE arpeggiator scene](docs/SPACE-home.png) |
 
 Each instrument has its own animated scene. Hit a drum to flash the sky or hold a pad to lift the balloons. Tap **HOME** again to hide the controls. Turn a knob to see its value without leaving the picture.
+
+## New in 1.0.3
+
+- **Play it from other gear.** Send notes to the TRS MIDI IN jack or over USB, on one channel or all of them. Follow MIDI clock, or lead other gear with it over USB.
+- **Lock a sound to a step.** Give any step its own knob and effect settings.
+- **Record the effect pads.** Hold **FX**, tap **REC** and play them into the loop.
+- **More bass, more flavours.** PHASE and PUNCH for EARTH and FIRE, and nine new sounds from TALKBOX to MUSIC BOX.
+
+See the [release notes](CHANGELOG.md). Update both FM-1s before you play in DUO.
 
 ## Make a loop
 
@@ -31,6 +40,10 @@ Each instrument has its own animated scene. Hit a drum to flash the sky or hold 
 Save both loops first. Start the loop you want to share. On the **other** FM-1, hold **GLO** to join. Both players can record, edit and perform. Each device renders the full mix locally, so you can listen on two sets of headphones or connect one unit to a speaker.
 
 Hold **GLO** again to leave. The visitor's previous loop comes back from memory. In DUO, **SAVE** writes to the host. See the [DUO guide](docs/player-guide.md#play-together) for shared settings and link behaviour.
+
+## Play from a sequencer
+
+Connect a sequencer or keyboard to the **MIDI IN** jack or over USB. Its notes play the selected layer, and you can record them. Tap **GLO** three times from HOME for SETUP, then turn **ALGORITHM** to choose the channel. On the same page, **SYNC** follows an incoming MIDI clock (AUTO), ignores it (OFF) or sends one over USB (SEND). The jack is an input only. See [playing from other gear](docs/player-guide.md#play-from-a-sequencer-or-keyboard).
 
 ## Record the mix
 
@@ -52,12 +65,12 @@ Open [localhost:8000](http://localhost:8000) and start the emulator. On Windows 
 
 For hardware, use **only the M-VAVE FM-1**. Open **Install** in Chrome or Edge with a USB data cable connected. Close MIDI apps, choose the matching Elements package and keep power connected throughout the update. The **Rescue** tab covers recovery and returning to stock firmware.
 
-Version **1.0.1** passed the [FM-1 hardware checks](docs/release.md#hardware-checks-for-101); 1.0.2 changes only its USB identity. The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.2) is built and signed on GitHub from this source by The Firmware Hub's shared build, and includes the firmware, checksums and source archives.
+The [hardware checks](docs/release.md) list what was tried on a real FM-1 for each version. The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.3) is built and signed on GitHub from this source by The Firmware Hub's shared build, and includes the firmware, checksums and source archives.
 
 ## Build and contribute
 
 ```sh
-./fm1 build    # build/elements-1.0.2.fwsc and build/web/
+./fm1 build    # build/elements-1.0.3.fwsc and build/web/
 ./fm1 test     # rebuild both targets and run the tests
 ```
 

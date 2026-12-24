@@ -1,11 +1,11 @@
 {
   "name": "ELEMENTS",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "identity": "FM-1_972",
   "options": {
     "usb_audio": false,
     "usb_capture": true,
-    "trs_midi": false,
+    "trs_midi": true,
     "midi_clock": true,
     "bluetooth": true
   }

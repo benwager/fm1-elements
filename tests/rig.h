@@ -47,7 +47,7 @@ int settings_save(const void *x, unsigned n) {
 }
 static int bleState = BLE_IDLE, bleRole, bleFound;
 static uint32_t inbox[64], outbox[64];
-static int inIn, inOut, outIn, mostOut;
+static int inIn, inOut, outIn, mostOut, inFrom = MIDI_BLE;
 int bt_enable(int f) {
   (void)f;
   return 0;
@@ -87,7 +87,7 @@ int midi_read(uint8_t *s, uint8_t *a, uint8_t *b) {
   *s = m;
   *a = m >> 8;
   *b = m >> 16;
-  return MIDI_BLE;
+  return inFrom;
 }
 void midi_send(uint8_t s, uint8_t a, uint8_t b) {
   assert(a < 128 && b < 128);

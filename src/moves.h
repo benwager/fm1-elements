@@ -148,7 +148,14 @@ static const uint8_t flairs[KINDS][8] = {
     [MOON] = {PHASER, PHASER, PHASER, PHASER, FLANGE, CHORUS, ROOM, PHASER},
     [SIGNAL] = {DIRT, DIRT, DIRT, DIRT, FLANGE, PHASER, ROOM, DIRT}};
 static int flairOf(const Patch *p) { return flairs[p->v[P_KIND]][p->v[P_FLAV] & 7]; }
-static DSP_INLINE const uint8_t *movesOf(const Patch *p) { return moveSets[p->v[P_KIND]][p->v[P_FLAV] & 7]; }
+static DSP_INLINE const uint8_t *movesOf(const Patch *p) {
+  static const uint8_t fire[][4] = {{M_HEAT, M_WUB, M_RATE, M_ROAR},
+                                    {M_HEAT, M_GROWL, M_RATE, M_SPREAD},
+                                    {M_HEAT, M_PLUCK, M_FOLD, M_ROAR}};
+  if (p->v[P_KIND] == FIRE && p->v[P_FLAV] >= 8)
+    return fire[p->v[P_FLAV] - 8];
+  return moveSets[p->v[P_KIND]][p->v[P_FLAV] & 7];
+}
 // The knob a flavour gives a move, or -1.
 static int knobFor(const Patch *p, int move) {
   const uint8_t *m = movesOf(p);
