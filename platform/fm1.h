@@ -17,8 +17,9 @@
 #define FOMA_USB_CAPTURE 0
 #endif
 #if FOMA_USB_CAPTURE && !defined(__wasm__)
-/* Send one interleaved Q15 stereo block to the USB host, before headphone routing. */
+/* Send one interleaved Q15 stereo block to the USB host, as the headphones play it, 9 dB down. */
 int usb_capture_active(void);
+uint32_t usb_capture_gaps(void); /* since the host opened the stream */
 void usb_capture_write(const int32_t *pcm, uint32_t frames);
 #endif
 #ifndef FOMA_USB_AUDIO
@@ -116,6 +117,7 @@ static inline void screen_folds(int direction) { (void)direction; }
 void screen_folds(int direction); /* transfer this frame in full-height columns */
 int screen_ready(void); /* wait to draw the next frame until the panel owns the last one */
 #endif
+uint16_t *screen_pixels(void); /* 240 x 240 pixels, each stored high byte first; all of it is sent after loop() */
 void clear(uint16_t color);
 void pixel(int x, int y, uint16_t color);
 void rect(int x, int y, int w, int h, uint16_t color);

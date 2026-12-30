@@ -272,7 +272,7 @@ static void ep1_config(void)
     sie_wr(S_INTRRX1E, 0x02);
     fm1_usb_ep_enable(1u << 1);
 #if FOMA_USB_CAPTURE
-    fm1_usb_ep4_txbuf(cap_tx);
+    fm1_usb_ep4_txbuf(cap_two[0]);
     fm1_usb_ep_enable(1u << 4);
     capture_stream(0);
 #endif

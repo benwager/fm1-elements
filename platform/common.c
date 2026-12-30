@@ -44,6 +44,12 @@ void rect(int x, int y, int w, int h, uint16_t color) {
   fb_dirty(y, y1);
 }
 
+/* The framebuffer itself, for painting that reads back what is there (light, water). Marks all of it changed. */
+uint16_t *screen_pixels(void) {
+  fb_dirty(0, SCREEN_H);
+  return fb;
+}
+
 void clear(uint16_t color) { rect(0, 0, SCREEN_W, SCREEN_H, color); }
 
 void pixel(int x, int y, uint16_t color) {

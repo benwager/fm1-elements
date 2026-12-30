@@ -423,6 +423,9 @@ void fm1_alnk0_irq(void) { /* via isr_alnk0 (hal/fm1_isr.S) */
     clock_block(HALF_FRAMES, fm1_ticks());
 #endif
     au_at = 0;
+#if FOMA_USB_CAPTURE
+    capture_block();
+#endif
     audio(o, HALF_FRAMES);
     for (i = 0; i < HALF_WORDS; i++) {
       int32_t v = (o[i] * master_q12) >> 12;

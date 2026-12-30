@@ -21,7 +21,7 @@ Use `PORT=8080 ./fm1 dev` if the default port is busy. To reproduce the CI toolc
 | Change | Files under `src/` | Check |
 | --- | --- | --- |
 | A knob, page or shortcut | `ui.h`, `draw.h`, `play.h` | `tests/layers.c` and the emulator |
-| Instrument artwork | `intro.h`, `scenes.h`, `draw.h` | HOME, full screen and menu transitions |
+| Instrument artwork | `light.h`, `intro.h`, `scenes.h`, `draw.h` | HOME, full screen and menu transitions |
 | A sound or flavour | `factory.h`, `cast.h`, `patch.h`, `voices.h`, `wavetable.h`, `moves.h` | Compare the same notes at different pitches and velocities |
 | Drums | `thunder.h`, `rain.h` | `tests/thunder.c` and first beat after count-in |
 | Clock, step editor or saves | `core.h`, `sequence.h`, `play.h` | Record, undo, stop, save and reload |

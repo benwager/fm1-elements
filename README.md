@@ -6,7 +6,7 @@ Jam wirelessly in DUO on two FM-1s. Stack dirty sub-bass dub wubs, ambient pads 
 
 **Record a beat, layer a bass line and keep playing while you edit.** Elements turns the FM-1 into a live looper with 12 instruments, eight recorded layers and a keyboard you can still play over the mix. A second FM-1 can join the same loop wirelessly.
 
-[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.3**](https://github.com/benwager/fm1-elements/releases/download/v1.0.3/elements-1.0.3.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Cheat sheet](docs/cheatsheet.pdf) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[**Play in your browser**](https://benwager.github.io/fm1-elements/) · [**Download Elements 1.0.4**](https://github.com/benwager/fm1-elements/releases/download/v1.0.4/elements-1.0.4.fwsc) · [Quick start](docs/quick-start.md) · [Player guide](docs/player-guide.md) · [Cheat sheet](docs/cheatsheet.pdf) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 | THUNDER · drums | EARTH · sub bass | AIR · pads | SPACE · arps |
 |:---:|:---:|:---:|:---:|
@@ -14,12 +14,10 @@ Jam wirelessly in DUO on two FM-1s. Stack dirty sub-bass dub wubs, ambient pads 
 
 Each instrument has its own animated scene. Hit a drum to flash the sky or hold a pad to lift the balloons. Tap **HOME** again to hide the controls. Turn a knob to see its value without leaving the picture.
 
-## New in 1.0.3
+## New in 1.0.4
 
-- **Play it from other gear.** Send notes to the TRS MIDI IN jack or over USB, on one channel or all of them. Follow MIDI clock, or lead other gear with it over USB.
-- **Lock a sound to a step.** Give any step its own knob and effect settings.
-- **Record the effect pads.** Hold **FX**, tap **REC** and play them into the loop.
-- **More bass, more flavours.** PHASE and PUNCH for EARTH and FIRE, and nine new sounds from TALKBOX to MUSIC BOX.
+- **New pictures for every instrument.** Light, water and weather that move with the music and fill the whole screen: a lava field under FIRE, an aurora over ICE, a humpback in SEA. Tap **HOME** to see them without the controls.
+- **Cleaner USB recordings.** Fixed small pops in recordings made on a phone. USB now carries exactly what the headphones play, at a level that suits camera apps.
 
 See the [release notes](CHANGELOG.md). Update both FM-1s before you play in DUO.
 
@@ -65,12 +63,12 @@ Open [localhost:8000](http://localhost:8000) and start the emulator. On Windows 
 
 For hardware, use **only the M-VAVE FM-1**. Open **Install** in Chrome or Edge with a USB data cable connected. Close MIDI apps, choose the matching Elements package and keep power connected throughout the update. The **Rescue** tab covers recovery and returning to stock firmware.
 
-The [hardware checks](docs/release.md) list what was tried on a real FM-1 for each version. The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.3) is built and signed on GitHub from this source by The Firmware Hub's shared build, and includes the firmware, checksums and source archives.
+The [hardware checks](docs/release.md) list what was tried on a real FM-1 for each version. The [GitHub release](https://github.com/benwager/fm1-elements/releases/tag/v1.0.4) is built and signed on GitHub from this source by The Firmware Hub's shared build, and includes the firmware, checksums and source archives.
 
 ## Build and contribute
 
 ```sh
-./fm1 build    # build/elements-1.0.3.fwsc and build/web/
+./fm1 build    # build/elements-1.0.4.fwsc and build/web/
 ./fm1 test     # rebuild both targets and run the tests
 ```
 

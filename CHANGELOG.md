@@ -1,5 +1,23 @@
 # Changes
 
+## 1.0.4
+
+**New pictures**
+
+- Every instrument's scene is redrawn with light, weather and water that move with the music: reflections, glows, drifting cloud, a lava field under FIRE, an aurora over ICE. The full picture now reaches the bottom of the screen in all twelve.
+- Near and far layers slide at their own speeds as the view sways, and clouds drift faster the nearer they are.
+- SPACE flies over a cratered moon, and in SEA a humpback breaches once **DEPTH** is up.
+- The opening sunrise is redrawn to match.
+- The DSP page shows how long a picture takes to paint (**PIC MS**).
+
+**USB recording**
+
+- A recording now carries exactly what the headphones play, limiter included, so drum hits no longer jump out of it. It peaks below −9 dBFS, which suits camera apps.
+- Fixed pops in recordings, heard on a phone but never in the headphones. The USB audio now keeps an even pace however busy the synth is; before, a phone could read a few samples too early and record silence.
+- SETUP counts any breaks in the USB audio (**GAPS**).
+
+**Updating** — Saved loops, sounds and the DUO link are unchanged from 1.0.3. The USB identity is `FM-1_972010004`.
+
 ## 1.0.3
 
 **Play it from other gear**

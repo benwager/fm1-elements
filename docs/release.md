@@ -1,6 +1,6 @@
 # Releasing Elements
 
-The USB identity is the prefix in [firmware.json](../firmware.json), `FM-1_972`, followed by the version as two digits each of major, minor and patch: 1.0.3 reports `FM-1_972010003`. No other firmware on The Firmware Hub used the prefix when it was chosen; check its [identity table](https://thefirmwarehub.com/kb/) before changing it. 1.0.1 reported `FM-1_970`, which zp12 also uses. Identities longer than `FM-1_9NN` do not get the Hub's resume of an interrupted update: an interrupted install finishes through the USB rescue.
+The USB identity is the prefix in [firmware.json](../firmware.json), `FM-1_972`, followed by the version as two digits each of major, minor and patch: 1.0.4 reports `FM-1_972010004`. No other firmware on The Firmware Hub used the prefix when it was chosen; check its [identity table](https://thefirmwarehub.com/kb/) before changing it. 1.0.1 reported `FM-1_970`, which zp12 also uses. Identities longer than `FM-1_9NN` do not get the Hub's resume of an interrupted update: an interrupted install finishes through the USB rescue.
 
 ## Prepare the files
 
@@ -10,6 +10,16 @@ The USB identity is the prefix in [firmware.json](../firmware.json), `FM-1_972`,
 4. Replace the release text with this version's section of [CHANGELOG.md](../CHANGELOG.md).
 5. Attach `elements-VERSION.rfm1`, built from the tag, for RemoteFM1. Its [catalog](https://github.com/Quixotic7/RemoteFM1FW) picks it up from the newest stable release. This does not touch the signed `.fwsc`.
 6. GitHub attaches the tag's source archives to the release. LICENSE, LICENSING.md, the Apache license and the Terminus notice are in them.
+
+## Hardware checks for 1.0.4
+
+Ben Wager played development builds of 1.0.4 on M-VAVE FM-1 hardware and recorded them over USB into Blackmagic Cam on an iPhone. The checks below are for the published package and are still open.
+
+- [ ] Update from 1.0.3. Confirm normal boot, 1.0.4 on the opening screen, the saved loop and the identity `FM-1_972010004`. Start another update from Elements.
+- [ ] Record a full loop over USB on a phone for a few minutes. Confirm there are no pops, the level sits below the red and **GAPS** stays at 0.
+- [ ] Open every scene with and without the controls while eight layers play. Check **PIC MS**, the peak load, key response and the headphones.
+- [ ] Join in DUO, edit on both and leave.
+- [ ] Record the package hash, devices, results and tester.
 
 ## Hardware checks for 1.0.3
 

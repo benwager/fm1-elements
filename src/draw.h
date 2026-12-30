@@ -202,7 +202,7 @@ static void homeScene(void) {
   view.left = 0;
   view.right = 240;
   view.half = 0;
-  view.full = 1;
+  view.full = bare;  // the controls cover the rest
   scene(kind, busNow());
   view.full = 0;
 }
@@ -259,6 +259,7 @@ static void costNumber(int x, int y, unsigned ticks, int c) {
   int end = number(x, y, v / 10, c);
   number(label(end, y, ".", c), y, v % 10, c);
 }
+static int drawTime;  // of a picture lately, in sixteenths of a millisecond
 static void meterPage(void) {
   unsigned row[COSTS], version;
   int stage;
@@ -313,6 +314,7 @@ static void meterPage(void) {
   label(127, 199, "OTHER", DIM);
   costNumber(187, 199, rest, PAPER);
   label(6, 220, "1 AVG/PEAK", DIM);
+  number(label(104, 220, "PIC MS ", DIM), 220, drawTime >> 4, PAPER);
   right(233, 220, meterHold ? "2 HELD" : "2 HOLD", meterHold ? GOLD : DIM);
 }
 // USB configuration and the host opening the audio interface are distinct.
@@ -322,7 +324,7 @@ static const char *usbStatus(void) {
     return "USB NO LINK";
 #if FOMA_USB_CAPTURE && !defined(__wasm__)
   if (usb_capture_active())
-    return "USB AUDIO OPEN 44.1K";
+    return "USB AUDIO OPEN";
 #endif
   return "USB READY / AUDIO IDLE";
 }
@@ -381,9 +383,15 @@ static void settingsPage(void) {
     number(label(8, 168, "ALGO  PUNCH ", DIM), 168, patch()->v[P_CHORD] >> 2, GOLD);
   else if (page == FX && kind == THUNDER)
     label(8, 168, "ALGO: RELEASE / HOLD: PADS", DIM);
-  else if (page == SETUP)
-    label(8, 168, usbStatus(), usb_power() ? GOLD : DIM);
-  else {
+  else if (page == SETUP) {
+    int x = label(8, 168, usbStatus(), usb_power() ? GOLD : DIM) + 8;
+#if FOMA_USB_CAPTURE && !defined(__wasm__)
+    if (usb_capture_active())  // breaks in the recording since the host opened it
+      number(label(x, 168, "GAPS ", DIM), 168, usb_capture_gaps(), PAPER);
+#else
+    (void)x;
+#endif
+  } else {
     static const char *const hints[] = {"",
                                         "ALGO: GATE TIME / HOLD: PADS",
                                         "SELECT TURNS PAGES",

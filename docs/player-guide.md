@@ -124,7 +124,7 @@ Play a recorded layer and finish any note take. Hold **FX**, tap **REC** and kee
 
 Pads affect the whole mix and repeat at the selected layer’s length. Mute that layer to silence its pad events. Hold **FX** and tap **EDIT** to clear just its recorded pads. Release **FX** and tap **EDIT** to undo.
 
-Notes, locks and recorded pads share 2,048 slots. Each locked knob uses one slot. All pads on the same step of a layer share one slot. Stop playback and tap **SAVE** to keep them. Loops saved in 1.0.2 load in 1.0.3. Use 1.0.3 on both devices for DUO and keep a backup before returning to older firmware.
+Notes, locks and recorded pads share 2,048 slots. Each locked knob uses one slot. All pads on the same step of a layer share one slot. Stop playback and tap **SAVE** to keep them. Loops saved in 1.0.2 and 1.0.3 load in 1.0.4. Use 1.0.4 on both devices for DUO and keep a backup before returning to older firmware.
 
 ## Play together
 
@@ -153,7 +153,7 @@ Tap **GLO three times** from HOME for SETUP. Look below the knobs' meters.
 
 - **USB NO LINK** means there is no active USB configuration.
 - **USB READY / AUDIO IDLE** means the host configured USB but hasn't opened the audio stream.
-- **USB AUDIO OPEN 44.1K** means the host requested the stereo stream. Check the recording app's meters to confirm it selected the FM-1.
+- **USB AUDIO OPEN** means the host requested the 44.1 kHz stereo stream. **GAPS** counts breaks in the audio since then and should stay at 0. Check the recording app's meters to confirm it selected the FM-1.
 
 ## Record into Ableton
 
@@ -161,7 +161,7 @@ Tap **GLO three times** from HOME for SETUP. Look below the knobs' meters.
 2. In Live’s Audio settings, choose CoreAudio, select **FM-1 ELEMENTS** as the input device and keep your usual output device. Set **44.1 kHz** and enable stereo **1/2** in Input Config.
 3. On an audio track choose **Ext. In → 1/2**, arm it and record. Set Monitor to **Off** when listening through the FM-1.
 
-USB carries the stereo mix after effects, 6 dB below the speaker's level, so a full loop reaches the computer without the limiter squashing it (peaks around −3 dBFS). **MASTER** does not change it. For one balanced mono line input, lower the gain first and set **OUT** on the third GLO page to **MONO L**, which puts the mix on the left channel and silences the right.
+USB carries exactly what the headphones play, 9 dB lower, so it cannot clip and leaves room on a camera app's meter (peaks stay below −9 dBFS). **MASTER** does not change it. For one balanced mono line input, lower the gain first and set **OUT** on the third GLO page to **MONO L**, which puts the mix on the left channel and silences the right.
 
 ### Follow Live’s tempo
 

@@ -274,8 +274,7 @@ static DSP_INLINE void echo(int input, unsigned lag, int feed, int *left, int *r
 }
 #include "performance.h"
 static int masterLow[2], masterBand[2], sweepNow, driveNow, chopGain = 256, outMix;
-// The computer gets its own copy 6 dB down, so a full loop reaches USB clean instead of through the limiter.
-static DSP_INLINE void master(int *bus, int *sent, unsigned fx, int wet, int freq, int target) {
+static DSP_INLINE void master(int *bus, unsigned fx, int wet, int freq, int target) {
   performFX(bus, fx);
   chopGain += clamp(target - chopGain, -2, 2);
   for (int k = 0; k < 2; k++) {
@@ -297,8 +296,6 @@ static DSP_INLINE void master(int *bus, int *sent, unsigned fx, int wet, int fre
     if (song.g[G_OUT] == 2)
       y = y * 21 >> 4;  // PUNCH drives the limiter harder
     bus[k] = limit(y);
-    if (sent)
-      sent[k] = limit(y >> 1);
   }
   // MONO L sums onto the tip for a single line input. Fade, don't click.
   outMix += clamp((song.g[G_OUT] == 1 ? 256 : 0) - outMix, -1, 1);
@@ -306,11 +303,6 @@ static DSP_INLINE void master(int *bus, int *sent, unsigned fx, int wet, int fre
     int mid = truncShift(bus[0] + bus[1], 1);
     bus[0] = fxBlend(bus[0], mid, outMix);
     bus[1] = fxBlend(bus[1], 0, outMix);
-    if (sent) {
-      mid = truncShift(sent[0] + sent[1], 1);
-      sent[0] = fxBlend(sent[0], mid, outMix);
-      sent[1] = fxBlend(sent[1], 0, outMix);
-    }
   }
 }
 static int rooms[CHUNK], echoes[CHUNK], mixed[CHUNK][2];
@@ -327,8 +319,7 @@ static DSP_RAM void renderOutput(int32_t *out, int32_t *usb, int n, unsigned pha
     int bus[2] = {mixed[i][0], mixed[i][1]};
     room(clamp(rooms[i], -60000, 60000), &bus[0], &bus[1]);
     echo(clamp(echoes[i], -60000, 60000), lag, feed, &bus[0], &bus[1]);
-    int sent[2];
-    master(bus, usb ? sent : 0, fx, wet, freq, target);
+    master(bus, fx, wet, freq, target);
     if (bell) {
       click = bell;
       bell = 0;
@@ -338,11 +329,11 @@ static DSP_RAM void renderOutput(int32_t *out, int32_t *usb, int n, unsigned pha
       tick = truncShift(osc((unsigned)click * 120000000u) * click, 12);
       click--;
     }
-    out[2 * i] += clamp(bus[0] + tick, -30000, 30000);
-    out[2 * i + 1] += clamp(bus[1] + (outMix ? 0 : tick), -30000, 30000);
-    if (usb) {
-      usb[2 * i] = clamp(sent[0] + truncShift(tick, 1), -30000, 30000);
-      usb[2 * i + 1] = clamp(sent[1] + (outMix ? 0 : truncShift(tick, 1)), -30000, 30000);
+    for (int k = 0; k < 2; k++) {
+      int y = clamp(bus[k] + (k && outMix ? 0 : tick), -30000, 30000);
+      out[2 * i + k] += y;
+      if (usb)
+        usb[2 * i + k] = truncShift(y * 91, 8);  // what the headphones play, 9 dB down: room for a camera's meter
     }
   }
 }

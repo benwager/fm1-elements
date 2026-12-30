@@ -26,8 +26,12 @@ void loop(void) {
   meterOn = page == METER;
   if (!meterOn)
     meterHold = 0;
-  if (timeNow - painted >= (lightMix ? 85u : 50u) && screen_ready()) {
+  // Keys wait while a picture is painted, so it never takes more than a third of the time.
+  unsigned gap = lightMix ? 85 : 50, rest = (unsigned)drawTime * 3 / 16;
+  if (timeNow - painted >= (rest > gap ? rest : gap) && screen_ready()) {
     painted = timeNow;
     draw();
+    if (!meterOn)
+      drawTime += ((int)(millis() - timeNow) * 16 - drawTime) / 4;
   }
 }

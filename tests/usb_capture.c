@@ -11,6 +11,7 @@
 #undef POOL
 #define POOL
 #define RING_PUBLISH() ((void)0)
+static uint32_t *cap_tx;  // the packet on the wire
 static unsigned idx, regs[5][32], data, bytes, packets, midi, reply;
 static void fm1_usb_sie_wr_start(unsigned r, unsigned v) {
   if (r == 14)
@@ -25,6 +26,8 @@ static void fm1_usb_sie_rd_start(unsigned r) {
 }
 static void fm1_usb_ep4_send(void *p, unsigned n) {
   assert(p && idx == 4 && !(regs[4][17] & 1) && (n == 176 || n == 180));
+  assert(p != cap_tx);  // never the buffer that may still be going out
+  cap_tx = p;
   bytes = n;
   packets++;
 }
@@ -76,6 +79,7 @@ static void stream(unsigned rate) {
         pcm[i * 2] = (int16_t)written++;
         pcm[i * 2 + 1] = -1 - pcm[i * 2];
       }
+      capture_block();
       usb_capture_write(pcm, 256);
     }
     regs[0][S_FRAME1] = ms & 255;
@@ -90,18 +94,66 @@ static void stream(unsigned rate) {
       if (!cap.primed)
         assert(!cap_tx[k] && !read);
       else {
+        if (!read)  // it starts a set distance behind the newest sample
+          read = (uint16_t)cap_tx[k];
         assert((uint16_t)cap_tx[k] == (uint16_t)read);
         assert((cap_tx[k] >> 16) == (uint16_t)~read);
         read++;
       }
     }
-    assert(!cap.underruns && !cap.overruns);
+    assert(!usb_capture_gaps());
   }
+  // Two frames go by unanswered: they are counted, once.
+  regs[0][S_FRAME1] = (120000 + 2) & 255;
+  regs[4][S_TXCSR1] = 0;
+  usb_poll();
+  assert(usb_capture_gaps() == 2);
   assert(read > 5200000 && written - read < 768 && midi);
   printf("%u Hz: %u frames in sequence, stereo and MIDI passed\n", rate, read);
   control(1, 11, 0, 2);
   control(0x81, 10, 0, 2);
   assert(!reply && cap.w == cap.r && !usb_capture_active());
+}
+// A phone expects samples on an even clock and leaves silence where they come late. Render times swing from a
+// light loop to a full one here, and the packets must not follow them.
+static void evenPace(void) {
+  enum { SECONDS = 40, SPAN = 1000 };
+  static double at[SECONDS * 1000];
+  static const int32_t pcm[64];
+  const double rate = 44113;  // a little off the nominal clock, as real ones are
+  double block = 0, load = 0.4, got = 0, late = 0;
+  unsigned dice = 1, chunk = 8, n = 0;
+  control(1, 11, 1, 2);
+  for (unsigned us = 0; us < SECONDS * 1000000u; us += 50) {
+    if (us >= block + 256e6 / rate || !us) {
+      block = us ? block + 256e6 / rate : 0;
+      dice = dice * 1664525u + 1013904223u;
+      if (!(dice >> 24))
+        load = 0.15 + (dice >> 8 & 255) / 370.0;
+      capture_block();
+      chunk = 0;
+    }
+    for (; chunk < 8 && us >= block + (chunk + 1) * load * 725; chunk++) usb_capture_write(pcm, 32);
+    if (us % 1000 == 300 && regs[4][S_TXCSR1] & 1) {
+      regs[4][S_TXCSR1] = 0;
+      got += bytes / 4;
+      at[n++] = got - rate * (us / 1e6);
+    }
+    regs[0][S_FRAME1] = us / 1000 & 255;
+    if (us % 500 == 0)
+      usb_poll();
+  }
+  // Follow the last second with a straight line and look 23 ms ahead, as the phone does.
+  for (unsigned i = 1500; i + 23 < n; i++) {
+    double mean = 0, slope = 0;
+    for (unsigned k = i - SPAN; k < i; k++) mean += at[k] / SPAN;
+    for (unsigned k = i - SPAN; k < i; k++) slope += (k + 500.5 - i) * (at[k] - mean) / (1e9 / 12);
+    double behind = mean + slope * 523 - at[i + 23];
+    late = behind > late ? behind : late;
+  }
+  printf("Uneven rendering: packets at most %.1f frames late\n", late);
+  assert(!usb_capture_gaps() && late < 1.5);
+  control(1, 11, 0, 2);
 }
 int main(void) {
   assert(DEV_DESC[12] == 0x91 && DEV_DESC[13] == 3);
@@ -129,6 +181,7 @@ int main(void) {
   stream(44118);
   stream(44100);
   stream(44070);
+  evenPace();
   control(1, 11, 1, 2);
   regs[0][S_INTRUSB] = 1;
   usb_poll();
